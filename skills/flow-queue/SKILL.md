@@ -1,7 +1,7 @@
 ---
 name: flow-queue
-description: Single-chat multi-task orchestrator for running multiple Android bugs and standalone tasks concurrently in isolated worktrees with batched human gate approvals. Dispatches sub-agents per ticket running `flow-bug` or `flow-task` without diluting their rules.
-when_to_use: Invoke explicitly with /flow-queue <ticket list> (e.g. "/flow-queue PAY-101 (bug: ...), APP-105 (task: ...)"), "/flow-queue status", or "/flow-queue resume". Do NOT auto-trigger.
+description: "Single-chat multi-task orchestrator for running multiple Android bugs and standalone tasks concurrently in isolated worktrees with batched human gate approvals. Dispatches sub-agents per ticket running `flow-bug` or `flow-task` without diluting their rules."
+when_to_use: 'Invoke explicitly with /flow-queue <ticket list> (e.g. "/flow-queue PAY-101 (bug: ...), APP-105 (task: ...)"), "/flow-queue status", or "/flow-queue resume". Do NOT auto-trigger.'
 disable-model-invocation: true
 ---
 
