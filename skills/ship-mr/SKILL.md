@@ -1,7 +1,7 @@
 ---
 name: ship-mr
 description: 3-step Merge Request (MR) review, verification gate, and description author for mobile teams. Steps 1–2 audit the diff, claims, correctness (via the project reviewer) and tests; Step 3 generates conventional commit messages and structured MR bodies with testing evidence.
-version: 1.1.0
+version: 1.2.0
 tags: [git, merge-request, pull-request, conventional-commits, code-review]
 ---
 
@@ -36,6 +36,26 @@ Before writing any MR description, audit the change:
      version it checked against (PRD commit, design cache date) for Step 3. With no spec found, say
      "not checked against a spec" — never imply it passed.
    - Any 🔴 finding blocks shipping. Fix it, or name it in the MR as a known risk with the author's reason.
+5. **Run every review the target branch's CI will run, with the target branch's copies:**
+   - CI judges an MR by the rules and review skill on the **target** branch, not the copies in the MR.
+     A branch cut before the target gained new checks carries old or missing copies, so a local run from
+     the branch's own tree passes what CI then blocks. Read the target's CI config
+     (`git show origin/<target>:.gitlab-ci.yml` or `.github/workflows/`) and list every review job.
+   - Take the target's copies: `git archive origin/<target> scripts/ci .claude/hooks .claude/skills .claude/rules
+     .claude/references | tar -x -C <tmp>` (only the paths that exist), and run each from there against
+     `merge-base(origin/<target>, HEAD)..HEAD`. If the project has them, that is at least:
+     - the deterministic gate (e.g. `scripts/ci/quality-gate.sh <base> HEAD <rules-dir>`), ktlint step
+       **included** — `SKIP_KTLINT=1` is for quick local runs only, never for this step;
+     - the bundled validators of a validate skill (e.g. `.claude/skills/validate-code/scripts/check-clean-arch.sh
+       <feature-dir>`, `check-ui-rules.sh`); report only hits in files this MR changes;
+     - the target's `code-review` skill (what an `ai-review` job runs), with the base set explicitly to the
+       merge base above (do not let its own base scan pick another branch);
+     - the target's fixed-bugs rules (`.claude/rules/fixed-bugs-*.md`) whose globs match a changed file:
+       re-introducing a recorded bug is a 🔴 even when the code is new.
+   - A large diff (> ~2k added lines) is reviewed in parts by parallel subagents, each given the same skill,
+     base and a file list, and told what the other parts cover and what is already known.
+   - Collect every result in one table (check · CI job · pass/fail · findings) for Step 3. A check that
+     could not run (needs network, a token, a device) is listed as "not run", never as passed.
 
 ---
 
@@ -89,6 +109,7 @@ Brief 2-3 sentence overview of what changed and why.
 ## Spec & Review
 - **Checked against:** `<prd-file>` @ `<commit>`, design cache `<date>` (or "no spec — not checked")
 - **Code review:** `<reviewer>` — `<N>` findings, `<M>` fixed; open ones listed under Risks
+- **Target-branch checks:** `<gate>` ✅/❌ · `<validators>` ✅/❌ · `<code-review>` verdict · fixed-bugs rules ✅/❌ (or "not run: <why>")
 
 ## Testing Evidence
 - [x] **Unit Tests:** `<X> passing` (`<TestClass>`)
