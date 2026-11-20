@@ -1117,17 +1117,19 @@ def main():
             remaining_args.extend(["--device", device_id])
         script_path = os.path.abspath(sys.argv[0])
         cwd = os.getcwd()
+        child_cmd = f"python3 {shlex.quote(script_path)} {shlex.join(remaining_args)}"
 
-        # Clear screen and show a timestamped divider banner in the monitor terminal
+        # Write the banner, exports, cd, and python3 command to a short-path launcher script
+        # in /tmp so Terminal's `do script` stays well under macOS's 1024-byte MAX_CANON PTY
+        # input buffer limit (which otherwise truncates long worktree paths/banners before Enter).
         run_time = dt.datetime.now().strftime("%H:%M:%S")
         divider = "═" * 70
         monitor_title = f"Test Monitor [{device_id}]"
         safe_dev = re.sub(r"[^A-Za-z0-9._-]", "_", device_id)
 
-        # Write full launch commands to a temp script so osascript only sends a short
-        # command and never hits macOS's 1024-byte PTY canonical input buffer limit (MAX_CANON).
         with tempfile.NamedTemporaryFile(
             mode="w",
+            dir="/tmp",
             prefix=f"test-monitor-{safe_dev}-",
             suffix=".sh",
             delete=False,
@@ -1147,16 +1149,16 @@ def main():
                 f"export ANDROID_SERIAL={shlex.quote(device_id)}\n"
                 f'export PATH={path_prefix}:"$PATH"\n'
                 f"cd {shlex.quote(cwd)} || exit 1\n"
-                f"exec python3 {shlex.quote(script_path)} {shlex.join(remaining_args)}\n"
+                f"exec {child_cmd}\n"
             )
 
         launch_cmd = f"bash {shlex.quote(launcher_path)}"
-        escaped_cmd = launch_cmd.replace("\\", "\\\\").replace('"', '\\"')
 
         # Support iTerm2 or macOS Terminal.app based on active environment
         term_program = os.environ.get("TERM_PROGRAM", "").lower()
         launched = False
         force_new_term = "true" if args.new_terminal else "false"
+        escaped_cmd = launch_cmd.replace('\\', '\\\\').replace('"', '\\"')
 
         if "iterm" in term_program:
             iterm_script = f'''
@@ -1209,7 +1211,7 @@ def main():
                 if not {force_new_term} then
                     repeat with w in windows
                         try
-                            if name of w contains "{monitor_title}" then
+                            if name of w contains "{monitor_title}" and not (busy of selected tab of w) then
                                 set targetTab to selected tab of w
                                 set index of w to 1
                                 exit repeat
@@ -1231,19 +1233,19 @@ def main():
             except Exception as e:
                 print(f"Warning: Could not launch Terminal window ({e}). Running in current process instead...")
 
-        if launched:
+        if not launched:
+            try:
+                os.unlink(launcher_path)
+            except OSError:
+                pass
+        else:
             lock_handed_off = True
             reused_str = "reused existing" if not args.new_terminal else "new window"
             print(f"🚀 Successfully launched live monitor in external Terminal ({reused_str}) [{monitor_title}]!")
-            print(f"👉 Command executing: python3 {shlex.quote(script_path)} {shlex.join(remaining_args)}")
+            print(f"👉 Command executing: {child_cmd}")
             print("⏳ Tests are now running live in the external Terminal window.")
             print("⛔ DO NOT re-run with --headless. Wait for `🏁 COMPLETED` in the progress log.")
             return 0
-
-        try:
-            os.unlink(launcher_path)
-        except OSError:
-            pass
 
     # For in-process or terminal-child runs, ensure lock is refreshed with current PID and cleanup registered
     if enable_lock:
