@@ -56,6 +56,8 @@ Before writing any MR description, audit the change:
      base and a file list, and told what the other parts cover and what is already known.
    - Collect every result in one table (check · CI job · pass/fail · findings) for Step 3. A check that
      could not run (needs network, a token, a device) is listed as "not run", never as passed.
+6. **Statechart Alignment Check (Anti-Drift):**
+   - When `CONTRACT.md §3`, `plans/<TICKET>/flow-task.md`, `plans/<TICKET>/flow-bug.md`, or `docs/domain/<feature>.md` defines a Statechart, verify `handleIntent` / state-machine code matches every Transition Table row (including `IGNORE`/`DROP` guards). If implementation evolved a transition, update the Statechart and re-run `python3 skills/design-state/scripts/validate-statechart.py <file>` before shipping.
 
 ---
 
@@ -122,4 +124,6 @@ Brief 2-3 sentence overview of what changed and why.
 ## Blast Radius & Risks
 - **Impacted Areas:** `<screen or domain components>`
 - **Non-Impacted Areas:** Verified `<shared components>` remain untouched.
+
+<!-- Optional: If /design-state generated a Statechart, replace this comment with the validated ```mermaid stateDiagram-v2 ... ``` block -->
 ```
