@@ -65,7 +65,7 @@ When Phase 1 sub-agents finish, present **one consolidated Gate 1 table** in the
 Wait for the user's single batched reply (e.g., *"Approve all"*, or *"Approve PAY-101; for APP-105 use option B"*).
 
 - On approval, instruct each approved sub-agent to clear `[WAITING_GATE_1]`, record the user's **Decision**, advance `Phase: 2   Gate passed: 1`, and execute autonomously through **Phase 2 → Phase 3** until **Gate 2** (`[WAITING_GATE_2]`).
-- Repeat the same batched review at **Gate 2 (Approve Code & E2E Proof)** and **Gate 3 (Ship MR)**, then remind the user to clean up finished worktrees (`git worktree remove .worktrees/<TICKET>`).
+- Repeat the same batched review at **Gate 2 (Approve Code & E2E Proof)** and **Gate 3 (Ship MR)**, then **before** removing finished worktrees (`git worktree remove .worktrees/<TICKET>`), always copy any untracked Maestro `.yaml` flows from `.worktrees/<TICKET>/.maestro/<TICKET>/` into the main repo's `.maestro/` so `/test-runner` (`suite-runner.py`) can re-verify the merged branch immediately without re-authoring.
 
 ---
 
