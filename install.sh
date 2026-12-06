@@ -76,14 +76,28 @@ link_or_copy() {
 install_into_dir() {
   local base_dir="$1"
   local include_hooks_json="$2"
+  local platform="$3"
 
-  mkdir -p "$base_dir/skills" "$base_dir/rules" "$base_dir/hooks/scripts" "$base_dir/scripts"
+  mkdir -p "$base_dir/skills" "$base_dir/agents" "$base_dir/rules" "$base_dir/hooks/scripts" "$base_dir/scripts"
 
   for skill_path in "$REPO_DIR"/skills/*; do
     [[ -d "$skill_path" ]] || continue
     skill_name="$(basename "$skill_path")"
     link_or_copy "$skill_path" "$base_dir/skills/$skill_name"
   done
+
+  if [[ -d "$REPO_DIR/agents" ]]; then
+    for agent_path in "$REPO_DIR"/agents/*.md; do
+      [[ -f "$agent_path" ]] || continue
+      agent_name="$(basename "$agent_path")"
+      if [[ "$platform" == "claude" ]]; then
+        rm -rf "$base_dir/agents/$agent_name"
+        python3 "$REPO_DIR/scripts/render_claude_agent.py" "$agent_path" "$base_dir/agents/$agent_name"
+      else
+        link_or_copy "$agent_path" "$base_dir/agents/$agent_name"
+      fi
+    done
+  fi
 
   link_or_copy "$REPO_DIR/rules/code-hygiene.md" "$base_dir/rules/code-hygiene.md"
   link_or_copy "$REPO_DIR/hooks/scripts/pre-tool-guard.py" "$base_dir/hooks/scripts/pre-tool-guard.py"
@@ -109,12 +123,12 @@ if [[ "$SCOPE" == "project" ]]; then
   PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd)"
 
   if [[ "$TARGET" == "agy" || "$TARGET" == "all" ]]; then
-    install_into_dir "$PROJECT_DIR/.agents" "true"
+    install_into_dir "$PROJECT_DIR/.agents" "true" "agy"
     echo "✅ Installed for Antigravity & Gemini CLI -> $PROJECT_DIR/.agents/ ($MODE)"
   fi
 
   if [[ "$TARGET" == "claude" || "$TARGET" == "all" ]]; then
-    install_into_dir "$PROJECT_DIR/.claude" "false"
+    install_into_dir "$PROJECT_DIR/.claude" "false" "claude"
     echo "✅ Installed for Claude Code              -> $PROJECT_DIR/.claude/ ($MODE)"
   fi
 
@@ -125,12 +139,12 @@ if [[ "$SCOPE" == "project" ]]; then
   echo "✅ Installed Worktree & Build Scripts  -> $PROJECT_DIR/scripts/ ($MODE)"
 elif [[ "$SCOPE" == "global" ]]; then
   if [[ "$TARGET" == "agy" || "$TARGET" == "all" ]]; then
-    install_into_dir "$HOME/.gemini/config" "true"
+    install_into_dir "$HOME/.gemini/config" "true" "agy"
     echo "✅ Installed globally for Antigravity & Gemini CLI -> $HOME/.gemini/config/ ($MODE)"
   fi
 
   if [[ "$TARGET" == "claude" || "$TARGET" == "all" ]]; then
-    install_into_dir "$HOME/.claude" "false"
+    install_into_dir "$HOME/.claude" "false" "claude"
     echo "✅ Installed globally for Claude Code              -> $HOME/.claude/ ($MODE)"
   fi
 fi
