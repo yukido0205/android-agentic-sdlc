@@ -81,32 +81,32 @@ Wait for user decision. Record user response under **Decision & Step Ladder**.
 
 ---
 
-## Phase 3 — Prove on Device (Isolated Execution)
+## Phase 3 — Prove on Device & Independent Review (Isolated Execution)
 
-Repeat until a round keeps no finding (max 3 rounds):
+Repeat until a round keeps no finding (max 3 rounds). After Phase 2 build succeeds, you may dispatch **`qc-tester`** and **`code-reviewer`** **in parallel**:
 
-1. **Device Execution (Clean-Context Subagent & Parallel-Safe):**
-   - **Isolate Device Testing in 1 Ephemeral Subagent (Default):** After Phase 2 coding/build, the main session carries heavy codebase history. Delegate the entire device step (first pass or re-run, including up to 2 selector/overlay fixes) to **one** ephemeral clean-context subagent so device tool calls do not re-read main-session history.
-     - *Pass only:* ticket ID, the AC bullets from `plans/<TICKET>/flow-task.md`, `.maestro/<TICKET>/` path, whether frozen flows already exist, device ID (if known), and whether `--install` is needed.
-     - *Strict subagent scope:* may only read/write `.maestro/**` and run Maestro MCP / `validate-flow.py` / `suite-runner.py`. **Never touch production source files** (return genuine `ASSERTION_FAILED` / `APP_CRASH_OR_ANR` failures to the main agent with `debug/digest_*.md` + `issues/NN-*.md` paths).
+1. **Independent QC Execution (`qc-tester` Subagent & Parallel-Safe):**
+   - **Delegate to `qc-tester` (`agents/qc-tester.md`, Default):** After Phase 2 coding/build, the main session carries heavy codebase history. Delegate independent test design and device verification (first pass or re-run, including up to 2 selector/overlay fixes) to the **`qc-tester`** clean-context subagent so test cases stay black-box and device tool calls do not re-read main-session history.
+     - *Pass only:* ticket ID, PRD / `plans/<TICKET>/flow-task.md` Acceptance bullets, `.maestro/<TICKET>/` path, whether frozen flows already exist, device ID (if known), and whether `--install` is needed. (Do **not** pass Coder reasoning or Kotlin implementation.)
+     - *Strict subagent scope:* writes only `plans/<TICKET>/qc-checklist.md` and `.maestro/**`, and runs Maestro MCP / `validate-flow.py` / `suite-runner.py`. **Never touches production source files** (returns genuine `ASSERTION_FAILED` / `APP_CRASH_OR_ANR` failures to the main agent with `debug/digest_*.md` + `issues/NN-*.md` paths).
      - *Inline fallback:* if already running inside a `flow-queue` worker / nested subagent (e.g., `.worktrees/<TICKET>` where subagent nesting is unavailable), execute the exact same steps inline.
-   - **First pass (no frozen flows yet):** Prove ACs live via `test-author` (Maestro MCP `inspect_screen` at most once per new screen + batched `run`; never `adb shell uiautomator dump`), register any random app overlays in `.maestro/_shared/popups.json`, freeze standalone `.maestro/<TICKET>/.../ac-NN-<slug>.yaml` flows, and validate with `validate-flow.py`. (Do not re-run `suite-runner.py` in the same round if ACs just passed via MCP.)
-   - **Re-runs / subsequent rounds / regression:** Execute frozen flows via `test-runner` with `--install`:
+   - **First pass (no frozen flows yet):** `qc-tester` writes `plans/<TICKET>/qc-checklist.md` from specs, proves ACs live via `test-author` (Maestro MCP `inspect_screen` at most once per new screen + batched `run`; never `adb shell uiautomator dump`), registers any random app overlays in `.maestro/_shared/popups.json`, freezes standalone `.maestro/<TICKET>/.../ac-NN-<slug>.yaml` flows, and validates with `validate-flow.py`. (Do not re-run `suite-runner.py` in the same round if ACs just passed via MCP.)
+   - **Re-runs / subsequent rounds / regression:** `qc-tester` executes frozen flows via `test-runner` with `--install`:
      ```bash
      python3 skills/test-runner/scripts/suite-runner.py .maestro/<TICKET>/ -m step --install
      ```
      *(Auto-leases idle emulator via mutex lock, sets `ANDROID_SERIAL`, installs APK exclusively to locked device, streams live ANSI terminal, and block-waits until completion — never poll `progress.log`. On failure, read `debug/digest_<ac>_<ts>.md` in 1 call).*
    - AC-01 through AC-n must pass.
    - **Negative Control:** For safety guards, verify failure on invalid state or inverted condition.
-2. **Review & Diff Audit:**
-   - Audit diff against ≤ 300-line budget via `ship-mr` Step 1–2.
-   - **Claim Check:** Every comment or commit message stating a cause cites a line read in this session.
-3. **Finding Resolution:** Fix kept findings, re-run unit tests, and append to **Loop Log**.
+2. **Independent Code Review (`code-reviewer` Subagent + Diff Audit):**
+   - **Delegate to `code-reviewer` (`agents/code-reviewer.md`):** Spawn the read-only `code-reviewer` subagent with only `plans/<TICKET>/flow-task.md` (Implicit Contract, Allowlist, ACs) and `git diff <base>...HEAD` — never the Coder's reasoning. Audits requirement drift, production blast radius, `rules/code-hygiene.md`, and Allowlist (diff size `~300` lines is treated as an advisory should-have, never a blocker).
+   - Complete `ship-mr` Step 1–2 and **Claim Check** (every comment/commit stating a cause cites a line read in this session).
+3. **Finding Resolution:** Fix kept findings (all 🔴 Blockers from `code-reviewer` and genuine failures from `qc-tester`), re-run unit tests, and append to **Loop Log**.
    *(For Sliced track: when current step passes, commit and proceed to next step).*
 
 ### 🚦 Gate 2 — Approvals
 
-Present: Diff line count, unit test results, live test proof from `suite-runner.py`, and remaining steps. Stop until answered.
+Present: `code-reviewer` Verdict & findings, Diff line count, unit test results, `qc-tester` QC Report (`plans/<TICKET>/qc-checklist.md` + live device proof), and remaining steps. Stop until answered.
 
 ---
 

@@ -1,0 +1,57 @@
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+from scripts.render_claude_agent import render_claude_agent
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+class RenderClaudeAgentTests(unittest.TestCase):
+    def test_code_reviewer_renders_read_only_claude_frontmatter(self) -> None:
+        src = (REPO_ROOT / "agents" / "code-reviewer.md").read_text(encoding="utf-8")
+        rendered = render_claude_agent(src)
+
+        self.assertIn("name: code-reviewer\n", rendered)
+        self.assertIn("tools: Read, Glob, Grep, Bash\n", rendered)
+        self.assertIn("disallowedTools: Write, Edit, MultiEdit\n", rendered)
+        self.assertNotIn("subagent:", rendered)
+        self.assertIn("# Code Reviewer — Independent Production-Impact & Requirement Auditor", rendered)
+
+    def test_qc_tester_renders_maestro_mcp_and_write_tools(self) -> None:
+        src = (REPO_ROOT / "agents" / "qc-tester.md").read_text(encoding="utf-8")
+        rendered = render_claude_agent(src)
+
+        self.assertIn("name: qc-tester\n", rendered)
+        self.assertIn("tools: Read, Glob, Grep, Edit, MultiEdit, Write, Bash, mcp__maestro__list_devices, mcp__maestro__inspect_screen, mcp__maestro__run, mcp__maestro__cheat_sheet\n", rendered)
+        self.assertNotIn("disallowedTools:", rendered)
+        self.assertIn("# QC Tester — Independent Doc-Driven Test Author & Executor", rendered)
+
+    def test_install_sh_installs_agents_for_both_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            res = subprocess.run(
+                [str(REPO_ROOT / "install.sh"), "--project", tmp, "--target", "all"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+
+            tmp_path = pathlib.Path(tmp)
+            agy_reviewer = tmp_path / ".agents" / "agents" / "code-reviewer.md"
+            agy_qc = tmp_path / ".agents" / "agents" / "qc-tester.md"
+            claude_reviewer = tmp_path / ".claude" / "agents" / "code-reviewer.md"
+            claude_qc = tmp_path / ".claude" / "agents" / "qc-tester.md"
+
+            self.assertTrue(agy_reviewer.is_symlink())
+            self.assertTrue(agy_qc.is_symlink())
+            self.assertTrue(claude_reviewer.is_file() and not claude_reviewer.is_symlink())
+            self.assertTrue(claude_qc.is_file() and not claude_qc.is_symlink())
+
+            self.assertIn("disallowedTools: Write, Edit, MultiEdit", claude_reviewer.read_text(encoding="utf-8"))
+            self.assertIn("mcp__maestro__inspect_screen", claude_qc.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

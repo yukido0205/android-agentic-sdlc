@@ -46,7 +46,7 @@ recorded phase. Never redo a passed gate.
 3. Reproduce on device (**Clean-Context Subagent** when not inside a `flow-queue` worker; inline fallback otherwise):
    a. Write the repro line as the first bullet of **Acceptance** in `plans/<TICKET>/flow-bug.md`
       (the ticket's steps → its **expected** result).
-   b. **Prove & Freeze Repro Flow:** delegate to **1 ephemeral clean-context test subagent** (scoped strictly to `.maestro/**` + Maestro MCP / `validate-flow.py` / `suite-runner.py`; pass only ticket ID, repro AC bullet, and `.maestro/<TICKET>/` path) to run `test-author` (Prove-First via Maestro MCP `inspect_screen` + batched `run`, never `adb shell uiautomator dump`, then freeze `.maestro/<TICKET>/.../ac-01-repro.yaml` and validate with `validate-flow.py`). The flow asserts the **expected** behaviour, so it fails today (reproduced) and will pass after the fix.
+   b. **Prove & Freeze Repro Flow (`qc-tester`):** delegate to the **`qc-tester`** subagent (`agents/qc-tester.md`, scoped strictly to `plans/<TICKET>/qc-checklist.md` + `.maestro/**` + Maestro MCP / `validate-flow.py` / `suite-runner.py`; pass only ticket ID, repro AC bullet, and `.maestro/<TICKET>/` path) to record the repro TC and run `test-author` (Prove-First via Maestro MCP `inspect_screen` + batched `run`, never `adb shell uiautomator dump`, then freeze `.maestro/<TICKET>/.../ac-01-repro.yaml` and validate with `validate-flow.py`). The flow asserts the **expected** behaviour, so it fails today (reproduced) and will pass after the fix.
    c. *(Optional re-check if flow already existed)*: run `test-runner` with `-m repro`:
       `python3 skills/test-runner/scripts/suite-runner.py plans/<TICKET>/flow-bug.md -m repro`
       *(block-waits for external Terminal summary — never poll `progress.log`; read `debug/digest_*.md` on failure).*
@@ -109,9 +109,9 @@ Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Ra
 
 Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
 
-1. Device (**Clean-Context Subagent** when not inside a `flow-queue` worker; inline fallback otherwise):
+1. Device (**`qc-tester` Subagent** when not inside a `flow-queue` worker; inline fallback otherwise — may run in parallel with `code-reviewer` in step 2b once the APK is built):
    a. Add the regression plan's lines to **Acceptance** (once) in `plans/<TICKET>/flow-bug.md`.
-   b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **1 ephemeral clean-context test subagent** (pass only ticket ID, Acceptance bullets, `.maestro/<TICKET>/`, and `--install`; strict write scope `.maestro/**` only — never edit app source code; return a ≤15-line pass/fail table + `debug/digest_*.md` / `issues/NN-*.md` paths):
+   b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **`qc-tester`** (`agents/qc-tester.md`; pass only ticket ID, Acceptance bullets, `plans/<TICKET>/regression-plan.md`, `.maestro/<TICKET>/`, and `--install`; strict write scope `plans/<TICKET>/qc-checklist.md` + `.maestro/**` only — never edit app source code; returns a ≤15-line QC Report + `debug/digest_*.md` / `issues/NN-*.md` paths):
       - **New regression ACs without frozen flows:** prove live via `test-author` (Maestro MCP → freeze standalone `.yaml` + `validate-flow.py`; never `adb shell uiautomator dump`).
       - **Existing flows & regression:** run `python3 skills/test-runner/scripts/suite-runner.py plans/<TICKET>/flow-bug.md -m regression --install` (block-waits for Terminal completion — never poll `progress.log`; on failure read `debug/digest_<ac>_<ts>.md` in 1 call and fix up to 2 selector/overlay issues before returning genuine app failures to the main agent).
    c. AC-1 (the repro) must now pass; all regression flows must also pass.
@@ -124,9 +124,9 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
       loader) instead of racing an animation, a network call or a timer.
 2. Review, in three parts:
    a. `ship-mr` Step 1–2 (review + gate, no MR text yet).
-   b. **Independent** (Full track, or any fix where a fix-shape check fired) — spawn the
-      `code-reviewer` agent with only the diff (`git diff <base>...HEAD`), the ticket's expected
-      result and the **Fix-shape checks** tables. Don't give it the diagnosis or the Decision, so it
+   b. **Independent (`code-reviewer`)** (Full track, or any fix where a fix-shape check fired) — spawn the
+      **`code-reviewer`** agent (`agents/code-reviewer.md`, read-only) with only the diff (`git diff <base>...HEAD`), the ticket's expected
+      result, the Allowlist (`plans/<TICKET>/regression-plan.md`), and the **Fix-shape checks** tables. Don't give it the diagnosis or the Decision, so it
       isn't anchored on them. Its findings go through step 3 like any other.
    c. **Claim check** — every code comment and commit-message line that states a cause or a source
       ("X is created by Y", "Z never runs here") cites a line read in this session. Otherwise fix it
