@@ -108,8 +108,10 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
    - Fallback discipline: missing backend field maps to the **safe state** (`UNKNOWN`), never optimistic.
    - Ambiguity mid-step: stop, add a `question-<NN>` to `PLAN.md §2`, do not guess.
    - Deferred work / discovered debt goes directly into `PLAN.md §5 Follow-ups & Phase 2`.
-3. **Phase C — Verify, Ship, Compact & `/clear`:**
-   - Run device/unit verification (`test-runner`) for `<step-id>`'s Acceptance lines, then run `ship-mr` Steps 1–3 to audit the ≤300-line diff budget and generate the commit/MR description.
+3. **Phase C — Independent Review, QC Verify, Ship, Compact & `/clear`:**
+   - **Independent Code Review (`code-reviewer`):** After Phase B compiles and unit tests pass, spawn the read-only **`code-reviewer`** agent (`agents/code-reviewer.md`) with `plans/<EPIC>/CONTRACT.md`, `<step-id>`'s row & `<details>` in `PLAN.md §4`, and `git diff <base>...HEAD` (never the Coder's reasoning). Audits requirement/contract alignment, production blast radius, and `rules/code-hygiene.md` (the ~300-line MR size target is advisory, never a blocker). Resolve all 🔴 Blockers before shipping.
+   - **Independent QC Verification (`qc-tester`):** For steps with observable UI/device ACs (`step-02`+, may run **in parallel** with `code-reviewer` after build), spawn **`qc-tester`** (`agents/qc-tester.md`) with `<step-id>`'s Key Acceptance lines from `PLAN.md §4` and `.maestro/<EPIC>/` path. It writes/updates `plans/<EPIC>/qc-checklist.md`, proves & freezes flows via `test-author` or runs `suite-runner.py -m step --install`, and returns a QC Report (never edits production code). *(For pure no-UI `step-01`, unit tests suffice; note device QC skipped in MR.)*
+   - Run `ship-mr` Steps 1–3 with `code-reviewer` + `qc-tester` evidence to generate the commit/MR description.
    - Update `<step-id>`'s row in `PLAN.md §4` (`REVIEWING` with MR link, or `DONE` with verified commit hash).
    - **Step Compaction (Anti-Bloat + Anti-Hallucination):** When `<step-id>` is `DONE`, drop its checked-off boilerplate `Tasks` list inside `<details>` and compact it into **1–3 lines of permanent Technical Decisions** (exact file paths, class/flag names, DI seams, and invariants) so later steps and cross-slice deltas stay grounded without bloating `PLAN.md`.
    - 🛑 **Session Boundary (`step` complete):** Instruct the developer:
@@ -126,7 +128,7 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
 
 ## Iron Rules
 
-1. **Lean 2-File Architecture (+ Optional `FIGMA-CACHE.md`):** All epic plans, stories, questions, compact step tables, and `<details>` Technical Decisions stay in `PLAN.md`. Shared types live in `CONTRACT.md`. Never generate 10+ md files.
+1. **Lean 2-File Architecture (+ Optional `FIGMA-CACHE.md` & QC `qc-checklist.md`):** All epic plans, stories, questions, compact step tables, and `<details>` Technical Decisions stay in `PLAN.md`. Shared types live in `CONTRACT.md`. Only `qc-tester` may write `plans/<EPIC>/qc-checklist.md` for independent test execution tracking. Never generate 10+ md files.
 2. **The Contract is versioned; enforce its freeze or call it a draft.**
 3. **Mocks conform to the Contract, never to a slice's internals.**
 4. **Unknowns carry an assumption in force.** No silent assumptions.

@@ -165,3 +165,14 @@ Cú pháp đầy đủ, tham số và cờ lệnh được tài liệu hóa chi 
 | **Flow** | `/flow-task` | Quy trình triển khai task độc lập trong sprint không cần file contract từ đầu. |
 | **Flow** | `/flow-queue` | Chạy song song nhiều ticket trong các git worktree cô lập với duyệt Gate theo lô. |
 | **Ship** | `/ship-mr` | Kiểm toán git diff đối chiếu log test và soạn conventional commit + mô tả PR. |
+
+### Sub-Agent độc lập (`agents/`)
+
+Được `install.sh` tự động cài vào `.agents/agents/` (Antigravity) và `.claude/agents/` (Claude Code, tự động map tên tool tương ứng):
+
+| Agent | Quyền hạn | Vai trò |
+| :--- | :--- | :--- |
+| **`code-reviewer`** | Chỉ đọc (`git diff` / `read_file`) | Đánh giá `git diff` từ ngữ cảnh sạch đối chiếu PRD/`PLAN.md`/`CONTRACT.md`/Allowlist để phát hiện lệch requirement, rủi ro ảnh hưởng production và vi phạm hygiene (`APPROVE` / `REQUEST_CHANGES`; mốc ~300 dòng chỉ mang tính tham khảo). |
+| **`qc-tester`** | Chỉ ghi test (`qc-checklist.md` + `.maestro/**`) | Thiết kế QC Test Plan độc lập từ tài liệu (black-box), viết & đóng băng flow Maestro E2E, chạy kiểm chứng qua `suite-runner.py --install` và trả về QC Report mà không sửa production code. |
+
+Hai agent này có thể gọi trực tiếp hoặc chạy song song tự động ở Phase 3 của `/flow-task`, `/flow-bug` và Phase C của `/plan-slicing step`.

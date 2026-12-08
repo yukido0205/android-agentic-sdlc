@@ -165,3 +165,14 @@ Full syntax, arguments, and flags are documented in [`docs/COMMANDS.md`](./docs/
 | **Flow** | `/flow-task` | Standalone sprint task workflow without an upfront contract file. |
 | **Flow** | `/flow-queue` | Runs multiple tickets concurrently in isolated git worktrees with batched approvals. |
 | **Ship** | `/ship-mr` | Audits git diffs against test logs and drafts conventional commits + PR descriptions. |
+
+### Independent Subagents (`agents/`)
+
+Installed automatically by `install.sh` into `.agents/agents/` (Antigravity) and `.claude/agents/` (Claude Code, with native tool mapping):
+
+| Agent | Permissions | Role |
+| :--- | :--- | :--- |
+| **`code-reviewer`** | Read-only (`git diff` / `read_file`) | Audits `git diff` against PRD/`PLAN.md`/`CONTRACT.md`/Allowlist in a clean context for requirement drift, production blast radius, and hygiene violations (`APPROVE` / `REQUEST_CHANGES`; ~300-line size is advisory only). |
+| **`qc-tester`** | Test-only (`qc-checklist.md` + `.maestro/**`) | Designs an independent black-box QC checklist from PRD/ACs, proves & freezes Maestro E2E flows, runs `suite-runner.py --install`, and reports Pass/Fail digests without touching production code. |
+
+Both agents can be invoked standalone or automatically in parallel during `/flow-task` Phase 3, `/flow-bug` Phase 3, and `/plan-slicing step` Phase C.
