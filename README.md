@@ -146,6 +146,23 @@ chmod +x install.sh
 
 *(Use `--target agy` for Antigravity/Gemini CLI only, `--target claude` for Claude Code only, or add `--copy` to commit the files directly into your repo. See [`docs/COMMANDS.md`](./docs/COMMANDS.md#3-manual-installation--directory-layout) for manual setup.)*
 
+### Optional: Slim Maestro MCP Wrapper (Filter Layout-Only Nodes)
+
+To strip pure layout containers (`ViewGroup`, `FrameLayout`, `LinearLayout`, etc.) from `inspect_screen` responses before they enter your LLM context — keeping only nodes with `resource-id`, `text`, `content-desc`, or `clickable="true"` — point your MCP client's `maestro` server entry at `scripts/maestro-mcp-wrapper.py`:
+
+```json
+{
+  "mcpServers": {
+    "maestro": {
+      "command": "python3",
+      "args": ["scripts/maestro-mcp-wrapper.py"]
+    }
+  }
+}
+```
+
+*(Set `MAESTRO_WRAPPER_RAW=1` to bypass filtering, `MAESTRO_WRAPPER_MAX_NODES=120` to adjust the node cap, or run `python3 scripts/maestro-mcp-wrapper.py --filter dump.xml` standalone.)*
+
 ---
 
 ## Skill Overview

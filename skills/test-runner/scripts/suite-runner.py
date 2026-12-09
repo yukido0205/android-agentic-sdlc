@@ -1126,7 +1126,7 @@ def _redact_pii(text: str) -> str:
 
 def _select_digest_nodes(nodes: list[dict], error_summary: str, max_nodes: int = 45) -> list[dict]:
     """Selects up to max_nodes informative UI nodes, prioritizing error matches, overlays, clickables, and tail nodes."""
-    meaningful = [n for n in nodes if n.get("id") or n.get("text") or n.get("desc")]
+    meaningful = [n for n in nodes if n.get("id") or n.get("text") or n.get("desc") or n.get("clickable")]
     if len(meaningful) <= max_nodes:
         return meaningful
 

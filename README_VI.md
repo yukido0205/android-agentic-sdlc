@@ -146,6 +146,23 @@ chmod +x install.sh
 
 *(Dùng `--target agy` nếu chỉ cài cho Antigravity/Gemini CLI, `--target claude` cho Claude Code, hoặc thêm `--copy` để commit trực tiếp vào repo. Xem [`docs/COMMANDS.md`](./docs/COMMANDS.md#3-manual-installation--directory-layout) nếu muốn cài thủ công.)*
 
+### Tùy chọn: Lớp bọc Maestro MCP lọc node rác (Layout-Only Filter)
+
+Để tự động loại bỏ các container thuần căn lề (`ViewGroup`, `FrameLayout`, `LinearLayout`...) khỏi kết quả `inspect_screen` trước khi đi vào context LLM — chỉ giữ lại node có `resource-id`, `text`, `content-desc` hoặc `clickable="true"` — trỏ cấu hình MCP server `maestro` sang `scripts/maestro-mcp-wrapper.py`:
+
+```json
+{
+  "mcpServers": {
+    "maestro": {
+      "command": "python3",
+      "args": ["scripts/maestro-mcp-wrapper.py"]
+    }
+  }
+}
+```
+
+*(Đặt `MAESTRO_WRAPPER_RAW=1` để tắt lọc tạm thời, `MAESTRO_WRAPPER_MAX_NODES=120` để chỉnh giới hạn node, hoặc lọc file trực tiếp bằng `python3 scripts/maestro-mcp-wrapper.py --filter dump.xml`.)*
+
 ---
 
 ## Tổng quan 11 Skills
