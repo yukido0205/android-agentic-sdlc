@@ -43,7 +43,7 @@ Read the requirement document (`PLAN.md`, `flow-task.md`, `flow-bug.md`, or PRD)
   3. **Error & Resiliency** (offline/timeout/error banner/retry where testable)
   4. **Lifecycle & Persistence** (back/reopen, rotate, process kill where applicable)
   5. **Regression** (adjacent/downstream flows listed in `regression-plan.md` or `PLAN.md`)
-- Classify each test case's preconditions (UI state, seeded QA account/data, persisted state). If required QA data/role is missing on device and cannot be safely set up, mark it `BLOCKED` with `# Account Requirement:` instead of fabricating backend state.
+- Classify each test case's preconditions from its `Given` clause (UI state, seeded QA account/data, persisted state) and map `When` → user actions, `Then` → observable assertions. If required QA data/role is missing on device and cannot be safely set up, mark it `BLOCKED` with `# Account Requirement:` instead of fabricating backend state.
 
 ### Step 2 — Discover Existing Flows & Helpers
 1. Check `.maestro/<TICKET>/`, `.maestro/_shared/`, and `.maestro/_nav/`.

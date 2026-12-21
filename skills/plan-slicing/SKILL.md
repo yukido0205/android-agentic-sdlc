@@ -81,12 +81,13 @@ Append ONLY the **Slices Overview table** to `PLAN.md §4` with Slice ID (`slice
 
 Run in a **fresh session** for **one requested slice only** (never all slices at once):
 - Read `CONTRACT.md` and grep the PRD strictly for rules/edge cases touching `<slice-id>`.
-- Cut `<slice-id>` into a compact 3–5 row step table (`| Step | Scope | Key Acceptance (Observable) | Status | MR / Commit |`) plus an empty collapsible `<details><summary>📌 Technical Decisions & Active Step Plan (<slice-id>)</summary></details>` block directly under `PLAN.md §4` (**one step = one MR**, ≤ 300 lines):
+- Cut `<slice-id>` into a compact 3–5 row step table (`| Step | Scope | Key Acceptance (Observable — Compact Gherkin) | Status | MR / Commit |`) plus an empty collapsible `<details><summary>📌 Technical Decisions & Active Step Plan (<slice-id>)</summary></details>` block directly under `PLAN.md §4` (**one step = one MR**, ≤ 300 lines):
   1. **No-UI logic (`step-01`)** — validation, formatters, domain mappers (unknown backend data → safe state).
   2. **Walking skeleton (`step-02`)** — UI on mock data, wired to MVI ViewModel, merged **unreachable** behind a flag/router.
   3. **Happy path (`step-03`)** — real API/DB integration for the success case.
   4. **Errors & edge cases (`step-04`)** — timeout, 4xx, 5xx, offline, retry.
   5. **Polish (`step-05`)** — loading skeletons, analytics, haptics.
+- **Compact Gherkin (BDD) Mapping Rule:** Write every step's `Key Acceptance` as a single `Given <precondition>, when <action>, then <observable outcome>` sentence (no `|` or `;` inside the cell). This maps 1:1 to **MVI Unit Tests** (`Given` = initial state/mock → `When` = `handleIntent` → `Then` = `UiState`/`Event`) and **Maestro E2E** (`Given` = `_nav-*`/`_setup-*` → `When` = actions → `Then` = `assert*`). Never create separate `.feature` files.
 - **Anti-Hallucination Rule:** Write only each step's **Scope** and observable **Key Acceptance** in the table. Leave file-level micro-tasks to be discovered just-in-time when the developer starts that specific step's session.
 > 🛑 **Session Boundary (`plan` complete):** Stop here. Instruct the developer:
 > *"Step table for `<slice-id>` is saved in `PLAN.md §4`. Open a **fresh session (`/clear`)** for each step and run `/plan-slicing step <slice-id> step-01`."*

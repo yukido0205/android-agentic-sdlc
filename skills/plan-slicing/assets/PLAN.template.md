@@ -44,10 +44,11 @@
 ## 3 · User Stories & Acceptance Criteria
 > Focus 100% on the **Anomaly Triangle**: missing data fallbacks, failures/timeouts, stored invariants (`act → leave → reopen → observe`).
 > Zero Happy Path prose: standard flow is 1 formula `[State] + [Event] -> [Target State]`.
+> **Compact Gherkin (BDD) Rule:** Write every AC as `Given <precondition>, when <action>, then <observable outcome>` (separated by `;` in the table — never use `|` or `;` inside a single AC). Use an optional `<details>` `Scenario:` block only for complex multi-variant rules.
 
-| Story ID | Capability & Happy Path | Key Anomalies (AC-1..AC-n) | Slice |
+| Story ID | Capability & Happy Path | Key Anomalies (AC-1..AC-n — Compact Gherkin) | Slice |
 |---|---|---|---|
-| Story 01 | **<Actor>:** <capability> — `[Idle] + [Action] -> [Success]` | **AC-1 (Safe State):** Unknown/missing fields map to neutral UI; **AC-2 (Failure):** Timeout/5xx shows retry snackbar & keeps input; **AC-3 (Invariant):** Save → leave → reopen → data persisted | `slice-01` |
+| Story 01 | **<Actor>:** <capability> — `[Idle] + [Action] -> [Success]` | **AC-1 (Safe State):** Given API returns unknown or missing fields, when screen loads, then render neutral fallback UI without crash; **AC-2 (Failure):** Given form is filled and network times out or returns 5xx, when user taps Submit, then show retry snackbar and preserve input; **AC-3 (Invariant):** Given item is saved, when user leaves and reopens screen, then persisted item is shown | `slice-01` |
 
 ### Key Technical Risks & Mitigations
 - **Risk-01:** <e.g. DB migration rollback, API rate limit, backward compatibility> → Mitigation: <strategy>
@@ -68,13 +69,13 @@
 ---
 
 ### slice-01: <Name> (`PROJ-101`)
-| Step | Scope | Key Acceptance (Observable) | Status | MR / Commit |
+| Step | Scope | Key Acceptance (Observable — Compact Gherkin) | Status | MR / Commit |
 |---|---|---|---|---|
-| step-01 | No-UI logic: validation, use cases, mappers (unknown → safe state) | Unexpected backend payload maps to safe fallback without crash | DONE | `!101` `a1b2c3d` |
-| step-02 | Walking skeleton: MVI ViewModel (`handleIntent`), UiState, Screen UI on mock | Screen renders mock data; intents update state; gated behind flag | IN PROGRESS | — |
-| step-03 | Happy path integration: real API / DB for success scenario only | Successful server response renders real data on device | TODO | — |
-| step-04 | Errors & edge cases: timeouts, 4xx/5xx, retry, empty states | Simulated network failure shows retry banner; retry recovers | TODO | — |
-| step-05 | Polish & telemetry: loading skeleton, analytics, UI polish | Analytics events verified on device/logcat | TODO | — |
+| step-01 | No-UI logic: validation, use cases, mappers (unknown → safe state) | Given unexpected or null backend payload, when mapper runs, then map to `SafeType.UNKNOWN` without crash | DONE | `!101` `a1b2c3d` |
+| step-02 | Walking skeleton: MVI ViewModel (`handleIntent`), UiState, Screen UI on mock | Given feature flag is on and mock repo returns 2 items, when screen opens, then list renders 2 items and intents update state | IN PROGRESS | — |
+| step-03 | Happy path integration: real API / DB for success scenario only | Given authenticated user with real API 200 response, when screen opens, then real data renders on device | TODO | — |
+| step-04 | Errors & edge cases: timeouts, 4xx/5xx, retry, empty states | Given network fails on load, when user sees retry banner and taps Retry, then screen recovers and renders data | TODO | — |
+| step-05 | Polish & telemetry: loading skeleton, analytics, UI polish | Given screen loads and user completes primary action, when inspecting logcat/device, then loading skeleton transitions smoothly and analytics event fires | TODO | — |
 
 <details>
 <summary>📌 Technical Decisions & Active Step Plan (slice-01)</summary>

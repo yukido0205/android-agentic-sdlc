@@ -69,10 +69,11 @@ Cross-check PRD, Figma, API docs and running code **against each other**; trust 
 
 Consolidate user stories and edge cases into the dense `PLAN.md §3` table (1 row per story):
 - `Story <NN>`: `**<Actor>:** <capability> — [State] + [Event] -> [State]` (Zero Happy Path prose).
-- Acceptance criteria focus 100% on the **Anomaly Triangle**:
+- Acceptance criteria use **Compact Gherkin (BDD)** (`Given <precondition>, when <action>, then <observable outcome>`, separated by `;` in the table cell — never use `|` or `;` inside a single AC) and focus 100% on the **Anomaly Triangle**:
   - `AC-1`: Missing fields / unknown backend data handling (map to safe state).
   - `AC-2`: Failures & edge cases (timeouts, 4xx, 5xx, retry).
   - `AC-3`: Stored data invariants (`act → leave → reopen → observe`).
+  - *Complex multi-variant rules only:* Optionally add a folded `<details><summary>Detailed Gherkin Scenarios</summary>` block with `Scenario:` / `Given` / `When` / `Then` lines (still zero happy-path bloat; never create separate `.feature` files).
 - Record key technical risks (DB migration rollback, API limits, backward compatibility) with mitigations.
 - Mark Phase 1 vs Phase 2. Phase 2 items go into `PLAN.md §5 Follow-ups & Phase 2`.
 
@@ -82,7 +83,7 @@ Consolidate user stories and edge cases into the dense `PLAN.md §3` table (1 ro
 
 ## Step 4 — Build (single-story features only)
 
-Cut the story into 3–5 steps as a compact table (`Step | Scope | Key Acceptance | Status | MR / Commit`) + collapsible `<details>` Technical Decisions block directly under `PLAN.md §4`.
+Cut the story into 3–5 steps as a compact table (`Step | Scope | Key Acceptance (Observable — Compact Gherkin) | Status | MR / Commit`) + collapsible `<details>` Technical Decisions block directly under `PLAN.md §4`. Write each step's `Key Acceptance` as a 1-line Compact Gherkin statement (`Given <precondition>, when <action>, then <observable outcome>`).
 **One step = one MR = one fresh session (`/clear`)**, 150–250 changed lines (hard limit 300), ~3–5 files (resources excluded).
 **Step Order:** no-UI logic → walking skeleton (unreachable) → happy path → errors → polish. Every merged step falls back to the safe state. When a step is `DONE`, compact its tasks inside `<details>` into 1–3 lines of permanent **Technical Decisions**.
 > 🛑 **Session Boundary:** Do NOT implement all 3–5 steps in the planning session. Persist the step ladder in `PLAN.md §4`, then instruct the developer to open a **fresh session (`/clear`)** per step so each step scans and plans its own file-level details without context bloat.
