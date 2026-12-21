@@ -109,6 +109,9 @@ install_into_dir() {
   if [[ -f "$REPO_DIR/scripts/gradle-build.py" ]]; then
     link_or_copy "$REPO_DIR/scripts/gradle-build.py" "$base_dir/scripts/gradle-build.py"
   fi
+  if [[ -f "$REPO_DIR/scripts/maestro-mcp-wrapper.py" ]]; then
+    link_or_copy "$REPO_DIR/scripts/maestro-mcp-wrapper.py" "$base_dir/scripts/maestro-mcp-wrapper.py"
+  fi
 
   if [[ "$include_hooks_json" == "true" ]]; then
     link_or_copy "$REPO_DIR/hooks/hooks.json" "$base_dir/hooks.json"
@@ -136,7 +139,8 @@ if [[ "$SCOPE" == "project" ]]; then
   link_or_copy "$REPO_DIR/scripts/init-worktree.sh" "$PROJECT_DIR/scripts/init-worktree.sh"
   link_or_copy "$REPO_DIR/scripts/init_worktree.py" "$PROJECT_DIR/scripts/init_worktree.py"
   link_or_copy "$REPO_DIR/scripts/gradle-build.py" "$PROJECT_DIR/scripts/gradle-build.py"
-  echo "✅ Installed Worktree & Build Scripts  -> $PROJECT_DIR/scripts/ ($MODE)"
+  link_or_copy "$REPO_DIR/scripts/maestro-mcp-wrapper.py" "$PROJECT_DIR/scripts/maestro-mcp-wrapper.py"
+  echo "✅ Installed Worktree, Build & MCP Wrapper Scripts -> $PROJECT_DIR/scripts/ ($MODE)"
 elif [[ "$SCOPE" == "global" ]]; then
   if [[ "$TARGET" == "agy" || "$TARGET" == "all" ]]; then
     install_into_dir "$HOME/.gemini/config" "true" "agy"
