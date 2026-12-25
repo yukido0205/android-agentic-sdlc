@@ -136,6 +136,72 @@ struct FakeCartProvider: CartProviding {
 
 SwiftUI preview mock: `DiscountView(state: .ready(fakeCart))`.
 
+## Android — Contract & Fixture Tests (Drift Control CI Gate)
+
+Keep `CONTRACT.md §4` schemas, canonical JSON fixtures (`app/src/test/resources/fixtures/<feature>/`), DTO serializers, and fakes locked together in CI via two lightweight JVM test patterns:
+
+### 1. DTO & Canonical Fixture Deserialization (`*ContractTest.kt`)
+
+```kotlin
+class OrderContractTest {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+    private fun loadFixture(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResource("fixtures/orders/$name")) {
+            "Missing canonical fixture: $name"
+        }.readText()
+
+    @Test
+    fun `C-01 happy fixture deserializes and maps to ACTIVE`() {
+        val dto = json.decodeFromString<OrderDto>(loadFixture("order_happy.json"))
+        assertEquals(OrderState.ACTIVE, dto.toState())
+    }
+
+    @Test
+    fun `C-02 unknown enum fixture falls back to safe UNKNOWN state`() {
+        val dto = json.decodeFromString<OrderDto>(loadFixture("order_unknown_status.json"))
+        assertEquals(OrderState.UNKNOWN, dto.toState())
+    }
+
+    @Test
+    fun `C-03 error 500 fixture maps to retryable ServerError`() {
+        val dto = json.decodeFromString<ErrorDto>(loadFixture("order_500.json"))
+        assertEquals("INTERNAL_ERROR", dto.code)
+    }
+}
+```
+
+### 2. Fake-vs-Real Repository Parity (`abstract class <Repo>ContractTest`)
+
+Ensures `FakeCartRepository` used during parallel slicing never diverges in observable behavior from `CartRepositoryImpl` once real integration lands:
+
+```kotlin
+abstract class CartRepositoryContractTest {
+    abstract fun createRepository(): CartRepository
+
+    @Test
+    fun `observeCart emits initial items with non-negative subtotal`() = runTest {
+        val state = createRepository().observeCart().first()
+        assertTrue(state.subtotal >= 0)
+    }
+}
+
+class FakeCartRepositoryContractTest : CartRepositoryContractTest() {
+    override fun createRepository(): CartRepository = FakeCartRepository()
+}
+
+// Added when Slice A's real implementation lands (backed by MockWebServer / in-memory Room):
+class RealCartRepositoryContractTest : CartRepositoryContractTest() {
+    override fun createRepository(): CartRepository = buildRealCartRepositoryWithFixtures()
+}
+```
+
+Run both in CI alongside the static schema/fixture gate:
+```bash
+python3 scripts/check-contract-drift.py plans/<EPIC>/CONTRACT.md --src-dir app/src/main --git-base origin/main
+./gradlew testDebugUnitTest --tests '*ContractTest'
+```
+
 ## Contract hygiene (both platforms)
 
 - Version every change with a named approver; enforce the freeze or call it draft.

@@ -69,20 +69,17 @@ Stop here. Present a short extraction plan and wait for an explicit go-ahead:
 1. **Skip-layer verdict**: which condition from **When to Skip a Layer** is met, or the recommendation not to extract at all.
 2. **Use case list**: each proposed `UseCase` with its one-sentence responsibility.
 3. **File plan**: files to create, files to modify, files that become dead code.
-4. **Open questions**: ambiguous business rules that need a product/QA answer before they can be encoded.
+4. **Key trade-offs & open questions**: architectural trade-offs (e.g., value objects vs primitives, sealed error granularity) and ambiguous business rules that need a product/QA answer before they can be encoded.
 
 If the reviewer changes a rule or trims the scope, update the domain spec and re-present — do not carry an unapproved assumption into code.
 
-### Step 3: Extract Clean Architecture Domain Layer
-Create the pure domain components under `domain/`:
-1. **Domain Models & Value Objects**: Pure Kotlin data classes (e.g. `CartItem`, `Money`, `DiscountPolicy`).
-2. **Domain Result & Error Types**: Sealed interfaces/classes representing outcomes (e.g. `CheckoutFailure`).
-3. **Repository Interfaces**: Domain gateways without framework types (e.g. `interface CartRepository`).
-4. **UseCases (Interactors)**: Single-purpose classes using `operator fun invoke(...)`.
-   - See [references/usecase_patterns.md](./references/usecase_patterns.md) for standard use case conventions.
+### Step 3: Extract Clean Architecture Domain Layer (Inner Loop — Pragmatic TDD)
+Create the pure domain components under `domain/` using a **RED → GREEN → REFACTOR** loop driven by the `docs/domain/<feature_name>.md` Decision Table:
+1. **Domain Signatures & Types:** Create pure Kotlin Models, Value Objects, Sealed Error/Result types, Repository Interfaces, and stub UseCase signatures (`operator fun invoke(...)` throwing `NotImplementedError` or returning a placeholder). See [references/usecase_patterns.md](./references/usecase_patterns.md).
+2. **RED (JVM Unit Tests First):** Write pure JVM unit tests covering every Decision Table row and invariant in `docs/domain/<feature_name>.md`. Run `./gradlew testDebugUnitTest --tests '*<UseCase>Test*'` and confirm tests fail on the stub behavior. *(If the legacy module has no JVM unit-test source set yet, log `TDD: n/a — no JVM test harness` and proceed.)*
+3. **GREEN & REFACTOR:** Implement UseCase bodies until all JVM tests pass, then simplify under `rules/code-hygiene.md` (guard clauses, why-only comments) and re-run `./gradlew testDebugUnitTest --tests '*<UseCase>Test*'`.
 
-### Step 4: Refactor Callers & Add Pure Unit Tests
+### Step 4: Refactor Callers & Wire Mappers
 1. **Refactor the Caller**: Update the `ViewModel` or caller to inject the new `UseCase`(s) via Hilt/Koin and delegate domain decisions.
-2. **Create Mappers**: In the `data` layer, implement mappers (`Entity.toDomain()`, `Domain.toDto()`) to isolate external contracts.
-3. **Write JVM Unit Tests**: Create unit tests for the extracted `UseCase` and domain models testing all decision table branches.
-4. Verify all tests pass with `./gradlew testDebugUnitTest`.
+2. **Create Mappers**: In the `data` layer, implement mappers (`Entity.toDomain()`, `Domain.toDto()`) to isolate external contracts (mapping unknown/null external values to safe domain states; add mapper/contract tests for any non-trivial rule).
+3. **Verify Suite**: Run `./gradlew testDebugUnitTest` to confirm extracted domain tests and existing caller tests stay green.

@@ -14,10 +14,11 @@ Instead of relying on longer prompts that the model eventually forgets, this too
 
 ## What It Does for Daily Android Development
 
-### 1. Turns Vague PRDs into Small, Reviewable PRs ($\le 300$ lines)
-Asking an agent to build an entire feature in one shot leads to hallucinated APIs and massive diffs.
-* **`/plan-feature`** reconciles PRD and Figma gaps into a single `PLAN.md` with edge cases and ready-to-send Slack questions before any code is written.
-* **`/plan-slicing`** freezes shared interfaces/DTOs in `CONTRACT.md` and splits implementation into vertical steps ($\le 300$ lines per PR). Running `/clear` between `init` $\to$ `plan` $\to$ `step` keeps context fresh and prevents model drift.
+### 1. Combines SDD (Outer Loop), Pragmatic TDD (Inner Loop) & Drift Control ($\le 300$-line PRs)
+Asking an agent to build an entire feature in one shot leads to hallucinated APIs, test-last rubber-stamping, and massive diffs.
+* **Outer Loop (SDD) — `/plan-feature` & `/plan-slicing init`:** Reconciles PRD/Figma/API gaps, logs **Key Trade-offs** and Compact Gherkin ACs in `PLAN.md`, and freezes shared interfaces/DTOs + optional `§4 API Schemas & Canonical Fixtures` in `CONTRACT.md` before touching production code.
+* **Inner Loop (Pragmatic TDD) — `/plan-slicing step`, `/flow-task`, `/code-domain`, `/flow-bug`:** Translates each AC into a failing JVM unit/ViewModel/`*ContractTest` (**RED**), implements the minimal slice ($\le 300$ lines) (**GREEN**), and simplifies under `rules/code-hygiene.md` (**REFACTOR**). Running `/clear` between `init` $\to$ `plan` $\to$ `step` prevents context drift.
+* **Drift Control (CI Gate) — `scripts/check-contract-drift.py`:** Zero-dependency Python gate verifying JSON fixtures against API schemas, `*ContractTest` traceability, and `FROZEN` contract version bumps (opt-in by presence — legacy contracts without `§4` skip cleanly).
 
 ### 2. Protects Clean Architecture & Prevents Regression Bugs
 * **`/code-domain`** extracts pure Kotlin UseCases and sealed error models out of bloated ViewModels.
@@ -80,11 +81,12 @@ flowchart LR
 /plan-slicing plan slice-01
 # /clear
 
-# 3. Extract pure Kotlin domain logic & implement one step (<= 300 lines)
+# 3. Extract pure Kotlin domain logic & implement one step via Inner Loop TDD (<= 300 lines)
 /code-domain app/src/main/java/com/app/discount/LegacyDiscountHelper.kt
 /plan-slicing step slice-01 step-01
 
-# 4. Prove ACs live via Maestro MCP & freeze validated YAML flows
+# 4. Run Contract Drift CI Gate (when CONTRACT.md §4 is configured) & prove ACs live via Maestro MCP
+python3 scripts/check-contract-drift.py plans/EPIC-42/CONTRACT.md --src-dir app/src/main --git-base origin/main
 /test-author plans/EPIC-42/PLAN.md --domain 04-discount
 
 # 5. Re-run frozen flows for regression in a fresh session (0 token bleed) & ship

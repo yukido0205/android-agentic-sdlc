@@ -1,8 +1,9 @@
 # Technical Contract — <EPIC NAME>
 
 > STATUS: 🔓 DRAFT | 🔒 FROZEN — pick one honestly. Frozen means every amendment
-> needs sign-off; if amendments land without it, this is a draft.
-> Every change bumps the version and gets a row in the amendment log.
+> requires bumping `Version` AND adding a signed-off row to `## Amendment log`
+> (enforced by `scripts/check-contract-drift.py --git-base <base>`). If amendments
+> land without sign-off, mark this as `🔓 DRAFT`.
 
 - **Epic / PRD:** <link, pinned version + commit>
 - **Platform / architecture:** <Android MVI (handleIntent) + Clean | iOS MVVM | ...>
@@ -52,6 +53,18 @@ sealed class <Feature>Event {
 }
 // ViewModel entry point: fun handleIntent(intent: <Feature>Intent)
 ```
+
+## §4 API Schemas & Canonical Fixtures (Drift Control Gate — Optional)
+
+> Treated as CI gates via `python3 scripts/check-contract-drift.py plans/<EPIC>/CONTRACT.md`.
+> Omit or leave empty (`n/a`) for local-only / legacy contracts without external API payloads.
+> **Kinds:** `happy` (strictly validated against Schema Path), `anomaly` (valid JSON exercising unknown enum / null / missing fields), `error` (validated against Error Schema if provided).
+
+| Contract ID | Endpoint / DTO | Schema Path | Fixture Path | Kind | Contract Test |
+|---|---|---|---|---|---|
+| C-01 | `GET /v1/<resource>` → `<Dto>` | `contracts/schemas/<resource>.schema.json` | `app/src/test/resources/fixtures/<feature>/<resource>_happy.json` | `happy` | `app/src/test/java/com/app/<feature>/<Feature>ContractTest.kt` |
+| C-02 | `GET /v1/<resource>` → `<Dto>` | `contracts/schemas/<resource>.schema.json` | `app/src/test/resources/fixtures/<feature>/<resource>_unknown_enum.json` | `anomaly` | `app/src/test/java/com/app/<feature>/<Feature>ContractTest.kt` |
+| C-03 | `GET /v1/<resource>` → `ErrorDto` | `contracts/schemas/error.schema.json` | `app/src/test/resources/fixtures/<feature>/<resource>_500.json` | `error` | `app/src/test/java/com/app/<feature>/<Feature>ContractTest.kt` |
 
 ## Not shared (resists Contract creep — not a deferral list)
 

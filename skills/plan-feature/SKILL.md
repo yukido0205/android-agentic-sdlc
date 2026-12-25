@@ -57,13 +57,14 @@ Eliminates over-management by consolidating requirements, open questions, storie
 
 Look for prior runs in `plans/<EPIC>/PLAN.md` or existing specs. When an artifact exists, **cross-check and add deltas to it** — never write a rival spec.
 
-## Step 1 — Reconcile sources & Log Questions (`PLAN.md` §§ 1–2)
+## Step 1 — Reconcile sources, Log Questions & Trade-offs (`PLAN.md` §§ 1–2)
 
 Cross-check PRD, Figma, API docs and running code **against each other**; trust none alone.
 - Write pinned specifications and the compact `Screen Map` (`Screen | Node ID | Owning Slice`) into `PLAN.md §1 Triad Sources & Scope`. If Figma has extensive node specs/tokens, cache raw design dumps in `plans/<EPIC>/FIGMA-CACHE.md` instead of pasting them into `PLAN.md`.
 - For every discrepancy, gap, or ambiguity:
   - Add 1 dense row to the `Open Questions` table in `PLAN.md §2` (`Conflict / Gap` with exact PRD §n / Figma node_id / API citations, `Technical Risk`, `Assumption in Force`, `Owner`, `Impact`).
   - **In chat only** (never saved into `PLAN.md`), output copy-pasteable persona-aware Slack snippets with `👉 [A]` vs `👉 [B]` and deadline disclaimer.
+- **Ambiguity & Trade-offs Review (Outer Loop SDD):** Before touching production code, log non-obvious architectural trade-offs (e.g., cache strategy, state ownership, offline fallback, schema versioning) in `PLAN.md §2 Key Trade-offs & Decisions` (`Decision | Chosen Option | Rejected Alternative & Why | Reversible?`) so trade-offs are reviewed at the Gate instead of discovered in PR review. *(Optional on trivial/legacy plans — never force rewriting already-approved `PLAN.md` files.)*
 
 ## Step 2 & 3 — Stories, Acceptance & Risks (`PLAN.md` §3)
 
@@ -77,7 +78,7 @@ Consolidate user stories and edge cases into the dense `PLAN.md §3` table (1 ro
 - Record key technical risks (DB migration rollback, API limits, backward compatibility) with mitigations.
 - Mark Phase 1 vs Phase 2. Phase 2 items go into `PLAN.md §5 Follow-ups & Phase 2`.
 
-**Gate:** Story list and Phase 1 cut confirmed with user.
+**Gate (Outer Loop SDD Complete):** Story list, Phase 1 cut, Open Questions assumptions, and Key Trade-offs confirmed with user before touching production files.
 - **Single-story feature:** Proceed to Step 4.
 - **2+ stories or 2+ developers:** Stop, persist `PLAN.md`, and hand off to `/plan-slicing init <EPIC>` (in this session or a fresh session).
 
@@ -85,6 +86,7 @@ Consolidate user stories and edge cases into the dense `PLAN.md §3` table (1 ro
 
 Cut the story into 3–5 steps as a compact table (`Step | Scope | Key Acceptance (Observable — Compact Gherkin) | Status | MR / Commit`) + collapsible `<details>` Technical Decisions block directly under `PLAN.md §4`. Write each step's `Key Acceptance` as a 1-line Compact Gherkin statement (`Given <precondition>, when <action>, then <observable outcome>`).
 **One step = one MR = one fresh session (`/clear`)**, 150–250 changed lines (hard limit 300), ~3–5 files (resources excluded).
+**Inner Loop (Pragmatic TDD):** Inside each step's session, translate its `Key Acceptance` into a failing JVM test (**RED**), implement the minimal slice (**GREEN**), then simplify under `rules/code-hygiene.md` (**REFACTOR**) before running device QC. *(For pure UI polish or legacy modules without JVM test setup, note `TDD: n/a — <reason>`.)*
 **Step Order:** no-UI logic → walking skeleton (unreachable) → happy path → errors → polish. Every merged step falls back to the safe state. When a step is `DONE`, compact its tasks inside `<details>` into 1–3 lines of permanent **Technical Decisions**.
 > 🛑 **Session Boundary:** Do NOT implement all 3–5 steps in the planning session. Persist the step ladder in `PLAN.md §4`, then instruct the developer to open a **fresh session (`/clear`)** per step so each step scans and plans its own file-level details without context bloat.
 

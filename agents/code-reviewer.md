@@ -44,6 +44,8 @@ Read only what is relevant to the ticket/step:
      - Missing/null/unknown backend fields map to a safe state (`UNKNOWN`/empty), never optimistic.
      - Network timeouts, 4xx/5xx, offline fallback, and retry paths are handled.
      - Lifecycle invariants (config change/rotate, process death, back/reopen, logout) hold.
+   - **Contract & Fixture Drift (Opt-In by Presence):** When `CONTRACT.md §4` is present, verify API schemas, canonical fixtures, DTOs, and `*ContractTest`s stay aligned; flag any edit to a `FROZEN` `CONTRACT.md` without a version bump + named approver in `## Amendment log`. *(Skip cleanly on legacy contracts without `§4` or plans without `Key Trade-offs`.)*
+   - **TDD & Assertion Quality:** Verify each changed behavioral AC has corresponding JVM unit/contract test coverage asserting observable outcomes (flag trivial/tautological mocks or weakened assertions; accept explicit `TDD: n/a` for pure UI polish or legacy modules without JVM test setup).
    - Flag any unrequested behavior or speculative feature not in the PRD/Decision.
 2. **Production Blast Radius & Regression Risk:**
    - For every modified public class, method, state field, DI module, or navigation route, grep downstream consumers (`rg`).

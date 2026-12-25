@@ -14,10 +14,11 @@ Thay vì viết system prompt ngày càng dài để rồi model dần quên, b�
 
 ## Công cụ này giúp gì cho việc dev Android hằng ngày?
 
-### 1. Biến PRD mơ hồ thành các PR nhỏ, dễ review ($\le 300$ dòng)
-Yêu cầu AI code cả tính năng trong một phiên chat dễ dẫn đến bịa API và tạo diff khổng lồ.
-* **`/plan-feature`** đối chiếu PRD và Figma thành một file `PLAN.md` duy nhất kèm edge cases và câu hỏi Slack sẵn sàng gửi đi trước khi viết dòng code nào.
-* **`/plan-slicing`** đóng băng interface/DTO dùng chung trong `CONTRACT.md` và chia nhỏ thành các vertical step ($\le 300$ dòng/PR). Chạy `/clear` giữa `init` $\to$ `plan` $\to$ `step` giúp context luôn sạch và tránh model bị trôi ngữ cảnh.
+### 1. Kết hợp SDD (Outer Loop), Pragmatic TDD (Inner Loop) & Drift Control (PR $\le 300$ dòng)
+Yêu cầu AI code cả tính năng trong một phiên chat dễ dẫn đến bịa API, viết test đối phó sau cùng và tạo diff khổng lồ.
+* **Outer Loop (SDD) — `/plan-feature` & `/plan-slicing init`:** Đối chiếu PRD/Figma/API, chốt **Key Trade-offs** và Compact Gherkin AC trong `PLAN.md`, đồng thời đóng băng interface/DTO dùng chung kèm tùy chọn `§4 API Schemas & Canonical Fixtures` trong `CONTRACT.md` trước khi sửa production code.
+* **Inner Loop (Pragmatic TDD) — `/plan-slicing step`, `/flow-task`, `/code-domain`, `/flow-bug`:** Chuyển từng AC thành JVM unit/ViewModel/`*ContractTest` FAIL trước (**RED**), triển khai slice tối thiểu ($\le 300$ dòng) để pass (**GREEN**), rồi tinh gọn theo `rules/code-hygiene.md` (**REFACTOR**). Chạy `/clear` giữa `init` $\to$ `plan` $\to$ `step` giúp context luôn sạch.
+* **Drift Control (CI Gate) — `scripts/check-contract-drift.py`:** Script Python không cần cài thêm thư viện giúp kiểm tra JSON fixture so với API schema, đối chiếu `*ContractTest` và chặn sửa `CONTRACT.md` đã `FROZEN` mà chưa nâng version (tương thích ngược: contract cũ chưa có `§4` tự động skip sạch).
 
 ### 2. Bảo vệ Clean Architecture & Chặn lỗi hồi quy (Regression)
 * **`/code-domain`** tách UseCase Kotlin thuần và sealed error model ra khỏi các ViewModel phình to.
@@ -80,11 +81,12 @@ flowchart LR
 /plan-slicing plan slice-01
 # /clear
 
-# 3. Tách domain logic Kotlin thuần & triển khai từng step (<= 300 dòng)
+# 3. Tách domain logic Kotlin thuần & triển khai từng step theo Inner Loop TDD (<= 300 dòng)
 /code-domain app/src/main/java/com/app/discount/LegacyDiscountHelper.kt
 /plan-slicing step slice-01 step-01
 
-# 4. Prove AC trực tiếp qua Maestro MCP & đóng băng flow YAML đã validate
+# 4. Chạy Contract Drift CI Gate (khi có CONTRACT.md §4) & prove AC trực tiếp qua Maestro MCP
+python3 scripts/check-contract-drift.py plans/EPIC-42/CONTRACT.md --src-dir app/src/main --git-base origin/main
 /test-author plans/EPIC-42/PLAN.md --domain 04-discount
 
 # 5. Chạy lại flow đã đóng băng ở session mới để regression (0 tràn token) & ship MR

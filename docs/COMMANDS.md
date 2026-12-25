@@ -211,6 +211,25 @@ python3 scripts/gradle-build.py assembleDebug
 ```
 Uses OS-level `fcntl.flock()` semaphores (`/tmp/android_gradle_locks/slot-*.lock`, default `1` slot, configurable via `ANDROID_SDLC_GRADLE_SLOTS`) and passes `--max-workers=2` so concurrent worktrees share a single warm Gradle daemon without exhausting RAM.
 
+### Contract Drift Control CI Gate (`scripts/check-contract-drift.py`)
+```bash
+# Default (backward-compatible: skips cleanly if CONTRACT.md has no §4 table)
+python3 scripts/check-contract-drift.py plans/EPIC-42/CONTRACT.md
+
+# Full CI gate: validate schemas/fixtures, Kotlin symbols, frozen version bump & orphan fixtures
+python3 scripts/check-contract-drift.py plans/EPIC-42/CONTRACT.md \
+  --src-dir app/src/main \
+  --git-base origin/main \
+  --strict \
+  --strict-orphans \
+  --json
+```
+Zero-dependency Python 3.9+ validator that gates 4 drift vectors:
+1. **Frozen Contract Integrity:** Verifies `Version` matches `## Amendment log` and requires a version bump + named approver when a `FROZEN` contract changes since `--git-base`.
+2. **Schema ↔ Fixture Validation:** Validates `happy` and `error` JSON fixtures against their pinned JSON Schema (`type`, `required`, `properties`, `enum`, `items`, `nullable`, `additionalProperties`, `minimum`/`maximum`, `minLength`/`pattern`), and warns if an `anomaly` fixture accidentally matches the strict happy schema.
+3. **Fixture ↔ `*ContractTest` Traceability:** Verifies every registered `*ContractTest` exists and references its fixture filename (plus `--strict-orphans` for unregistered `.json` files).
+4. **Kotlin Symbol Drift (`--src-dir`):** Verifies types/interfaces declared in `CONTRACT.md §§ 1–3` still exist in Kotlin source files.
+
 ### Pre-Tool Mechanical Guards (`hooks/scripts/pre-tool-guard.py`)
 Runs natively in `<20ms` before `write_file`, `edit_file`, or `run_command`:
 - **`[domain-purity-guard]`:** Blocks `import android.*` or `import androidx.*` inside `/domain/`.
@@ -240,6 +259,7 @@ android-agentic-sdlc/
 │   └── COMMANDS.md               # Full command reference, flags & manual setup
 ├── install.sh                    # 1-click installer for Antigravity, Gemini CLI & Claude Code
 ├── scripts/
+│   ├── check-contract-drift.py   # Zero-dep CI gate: API schemas, fixtures, contract tests & frozen guard
 │   ├── gradle-build.py           # OS-flock Gradle build semaphore wrapper
 │   ├── init-worktree.sh          # Native Android Worktree initializer (<0.2s)
 │   └── init_worktree.py          # Cross-platform Python worktree initializer

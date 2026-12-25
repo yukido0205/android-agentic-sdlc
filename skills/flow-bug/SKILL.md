@@ -85,20 +85,27 @@ recorded phase. Never redo a passed gate.
 
 Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Radius (Allowlist + Downstream consumers)**, **Regression Matrix** (adjacent flows to be verified), the fix-shape checks that fired (with their tables), top risks, and open questions. One `AskUserQuestion` with the questions plus "approach to take" (and any extra downstream scenarios the user wants tested). The user adds context (other platform, PM ruling). Record it under **Decision**. Stop here until answered.
 
-## Phase 2 — Fix
+## Phase 2 — Fix (Inner Loop — Test-First)
 
 1. Branch: `bugfix/<TICKET>-<slug>` from the base the user names (default: the current release
    branch). If on a dirty tree, ask.
 2. Baseline: Run the project's debug unit test task (e.g. `./gradlew :app:testDevDebugUnitTest` or `./gradlew testDebugUnitTest` per `build.gradle`) with `--tests '*<feature>*'` → record the test classes
    that actually ran and their counts. Zero classes, or only unrelated ones (quarantine, filter
    mismatch) → say so; don't record it as a baseline.
-3. Implement the Decision following `rules/code-hygiene.md` ("Why"-only comments, verified claims).
-4. **YAGNI & Simplify gate on the diff** (`rules/code-hygiene.md` §3) — remove anything nobody needs today:
+3. **RED — Unit test for the defect first (when JVM-testable):** Write the unit test reproducing the
+   root cause before applying the production fix, run it, and confirm it fails at the expected
+   assertion (this directly provides the JVM **Negative Control** without having to revert the fix
+   later). *(If the defect is purely Android framework/UI-only or the legacy module lacks a JVM test
+   harness, note `Unit TDD: n/a — <reason>` and rely on the Phase 1 Maestro repro as RED.)*
+4. **GREEN — Implement the Decision** following `rules/code-hygiene.md` ("Why"-only comments,
+   verified claims) until the new unit test passes.
+5. **REFACTOR — YAGNI & Simplify gate on the diff** (`rules/code-hygiene.md` §3) — remove anything
+   nobody needs today:
    - logging no one reads, log-only interface methods, speculative params/flags/abstractions;
    - new public API that only tests call;
    - flatten deep nesting with guard clauses and strip dead code on the changed files.
-5. **Scope check**: `git diff --name-only` against `guard-blast`'s Direct Impact Allowlist (from `plans/<TICKET>/regression-plan.md`). Any extra file not in the allowlist is either explicitly justified in one line in the state file or reverted. No cleanup-while-here.
-6. Unit tests for the new behaviour; run the feature tests + the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). A failing test →
+6. **Scope check**: `git diff --name-only` against `guard-blast`'s Direct Impact Allowlist (from `plans/<TICKET>/regression-plan.md`). Any extra file not in the allowlist is either explicitly justified in one line in the state file or reverted. No cleanup-while-here.
+7. **Verify Suite & Linter:** Re-run the feature unit tests + the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). A failing test →
    fix it, never skip it. **Build or compile failure → fix once; if it fails again, stop and show the
    error.** No retry loop.
    A test may be waived only with a named cause, from a full stack trace (or a thread dump if it
@@ -136,7 +143,7 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
    - *What is the risk of changing it?* High → carry to Gate 2 instead of fixing.
    A failure that doesn't reproduce but has no root cause is not dropped: carry it to Gate 2 as an
    open risk, with its evidence path.
-4. Fix the kept findings, re-run phase 2 steps 5–6, append one line to **Loop log**.
+4. Fix the kept findings, re-run phase 2 steps 6–7, append one line to **Loop log**.
 
 Fast track: one round only, unless the review finds a 🔴.
 

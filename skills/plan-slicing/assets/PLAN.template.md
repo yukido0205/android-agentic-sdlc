@@ -39,6 +39,11 @@
 
 </details>
 
+### Key Trade-offs & Decisions *(Optional — review before touching production code)*
+| Decision | Chosen Option | Rejected Alternative & Why | Reversible? |
+|---|---|---|---|
+| <e.g. Cache strategy> | <e.g. In-memory StateFlow> | <e.g. Room DB — adds migration risk for ephemeral data> | Yes / No |
+
 ---
 
 ## 3 · User Stories & Acceptance Criteria
@@ -57,6 +62,7 @@
 
 ## 4 · Slices & Step Execution Ladder
 > **One step = One MR ≤ 300 changed lines**, ~3–5 files (excl. resources).
+> **Inner Loop (Pragmatic TDD):** Translate each step's Compact Gherkin AC into a failing JVM test (**RED**), implement the minimal slice (**GREEN**), then simplify under `rules/code-hygiene.md` (**REFACTOR**). *(For pure UI polish or legacy modules without JVM test setup, log `TDD: n/a — <reason>`.)*
 > **Step Order:** (1) No-UI logic → (2) Walking skeleton (unreachable) → (3) Happy path → (4) Errors & edge cases → (5) Polish.
 > **Status Lifecycle:** `NOT PLANNED` → `TODO` → `IN PROGRESS` → `REVIEWING` (MR open) → `DONE` (merged)
 > **Compaction Rule:** Keep active step `Files` / `Decisions` / `Tasks` inside `<details>`. When a step is `DONE`, drop checked-off boilerplate tasks and compact into 1–3 lines of permanent **Technical Decisions** (anti-hallucination anchor for subsequent steps & deltas).
@@ -84,9 +90,11 @@
 - **step-02 (IN PROGRESS):**
   - **Files:** `ui/<pkg>/<Feature>ViewModel.kt`, `ui/<pkg>/<Feature>Screen.kt`, `di/<Feature>FakeModule.kt`, `<Router>.kt`
   - **Decisions:** Gate route behind `ff_<feature>_v2`; reuse existing `<SharedBanner>`; `Fake<Feature>Repository` returns 2 static items.
+  - **Verification Target:** TDD (`<Feature>ViewModelTest#ac02_renders_mock_items` — RED → GREEN); Contract/Fixtures: `n/a` (or `C-01..C-03`)
   - **Tasks:**
     - [x] Define `UiState`, `Intent`, `Event` per `CONTRACT.md`
-    - [ ] Implement `handleIntent` on `Fake<Feature>Repository`
+    - [ ] Write failing ViewModel test for `Key Acceptance` (RED)
+    - [ ] Implement `handleIntent` on `Fake<Feature>Repository` (GREEN) & refactor
     - [ ] Connect Composable/Fragment to ViewModel behind feature flag
 
 </details>

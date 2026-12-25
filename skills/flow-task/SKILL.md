@@ -21,7 +21,7 @@ Phase: 1|2|3|4|5   Gate passed: 0|1|2|3   Track: fast|sliced   Step: 1/1 (or 1/2
 ## Implicit Contract (Codebase Grounding) ← phase 1 (read-only): existing ViewModels/UseCases/State/Routes
 ## Blast Radius & Allowlist               ← phase 1: Direct Allowlist | Downstream Consumers | Explicit Non-Impact
 ## Anomaly Triangle & Acceptance          ← phase 1: 1-line happy path formula + AC-n bullets (safe fallback, errors, lifecycle)
-## Open Questions & Assumptions           ← phase 1: resolved ones struck through
+## Open Questions & Trade-offs            ← phase 1: open questions (resolved struck through) + key trade-offs (optional on legacy tasks)
 ## Decision & Step Ladder                 ← gate 1: user approval + step outline (step-01..step-03 if sliced)
 ## Baseline                               ← unit test classes that ran + counts, before the change
 ## Loop Log                               ← phases 3 and 5, one line per round: findings kept / dropped / re-test result
@@ -55,27 +55,27 @@ Phase: 1|2|3|4|5   Gate passed: 0|1|2|3   Track: fast|sliced   Step: 1/1 (or 1/2
      - `step-01`: Domain/business logic & validation (no-UI).
      - `step-02`: UI layout, MVI wiring, and mock integration.
      - `step-03`: Real integration, error handling, and polish.
-6. **Open Questions:** List ambiguities with persona-aware Slack snippets (`👉 [A]` vs `👉 [B]`) and safe default assumptions.
+6. **Open Questions & Trade-offs (Outer Loop SDD):** List ambiguities with persona-aware Slack snippets (`👉 [A]` vs `👉 [B]`) and safe default assumptions, plus any non-obvious architectural trade-offs (chosen option vs rejected alternative) to review before touching production code. *(Optional when resuming legacy `flow-task.md` files.)*
 
 ### 🚦 Gate 1 — Direction & Scope
 
-Present: Implicit Contract summary, Allowlist files, selected Track, Step Ladder, Acceptance lines, and Open Questions.
+Present: Implicit Contract summary, Allowlist files, selected Track, Step Ladder, Acceptance lines, Open Questions, and Key Trade-offs.
 Wait for user decision. Record user response under **Decision & Step Ladder**.
 
 ---
 
-## Phase 2 — Build (Scoped & Decoupled)
+## Phase 2 — Build (Scoped Inner Loop — Pragmatic TDD)
 
 1. **Branch & Workspace:** Branch `feat/<TICKET>-<slug>` from base. When running in parallel agents, execute inside `.worktrees/<TICKET>` (initialized via `scripts/init-worktree.sh`).
 2. **Baseline:** Run project unit tests with `--tests '*<feature>*'` to capture baseline count.
 3. **Pure Domain Extraction (if business logic is non-trivial):**
    - Invoke `code-domain` to extract pure Kotlin UseCases into `/domain/` (enforced pure by `pre-tool-guard.py`). Skip for pure UI/CRUD tasks.
-4. **Implementation under `rules/code-hygiene.md`:**
-   - Code strictly the current step.
-   - Apply YAGNI & Simplify: flatten nesting with guard clauses, strip debug logs and speculative params.
+4. **Inner Loop TDD (RED → GREEN → REFACTOR per AC):**
+   - **RED (Test First):** Translate each behavioral `AC-01..AC-n` (Domain/Mapper/ViewModel `handleIntent`, plus DTO/fixture `*ContractTest` if adding/changing an API payload) into a failing JVM unit test *before* editing production code (at most 1 behavioral test file + optional 1 `*ContractTest` per step). Run targeted unit tests (`./gradlew testDebugUnitTest --tests '*<Feature>Test*'` or `python3 scripts/gradle-build.py ...`) and confirm behavioral failure. *(Escape hatch: for pure UI layout/polish or legacy Android-coupled modules without a JVM test harness, log `TDD: n/a — <reason>` and proceed to GREEN + Phase 3 Maestro E2E.)*
+   - **GREEN (Minimal Implementation):** Code strictly the current step within the Direct Impact Allowlist until targeted JVM tests pass.
+   - **REFACTOR (`rules/code-hygiene.md`):** Apply YAGNI & Simplify (flatten nesting with guard clauses, strip debug logs and speculative params) and re-run targeted JVM tests to confirm GREEN stays green.
 5. **Scope Check:** Run `git diff --name-only` against the Direct Impact Allowlist. Max 300 lines diff (excluding `res/`).
-6. **Unit Tests & Decoupled Compile:**
-   - Add unit tests for new logic (at most 1 test file per step).
+6. **Lint & Decoupled Compile:**
    - Run project linter (`ktlintCheck`, `spotlessCheck`, or `detekt`).
    - **Decoupled Compile:** Run `./gradlew assembleDebug` (in `.worktrees/<TICKET>/`, use `python3 scripts/gradle-build.py assembleDebug` or `.agents/scripts/gradle-build.py` to serialize builds via OS `flock`). Build failure → fix once; if it fails again, stop. (Exit `75` / `[BUILD_SLOT_BUSY]` means another worktree is building—retry without editing code.)
 

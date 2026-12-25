@@ -56,11 +56,12 @@ Replaces: <screen being replaced, if any>
 /plan-slicing step slice-01 step-01
 ```
 
-- **1 Step = 1 Fresh Session = 1 MR:**
-  - **JIT Micro-Plan:** Scans the codebase only for `step-01`, identifies the exact 3–5 files to touch, and records `Files`, `Decisions`, and `Tasks` inside `slice-01`'s `<details>` block in `PLAN.md §4`.
-  - **Scope isolation:** Touch only layers for `step-01` under `rules/code-hygiene.md`.
+- **1 Step = 1 Fresh Session = 1 MR (Inner Loop Pragmatic TDD):**
+  - **JIT Micro-Plan:** Scans the codebase only for `step-01`, identifies the exact 3–5 files to touch, and records `Files`, `Decisions`, `Verification Target` (AC → JVM test + fixtures), and `Tasks` inside `slice-01`'s `<details>` block in `PLAN.md §4`.
+  - **RED → GREEN → REFACTOR:** Translate `Key Acceptance` into a failing JVM test first (RED), implement the minimal slice within scope (GREEN), then simplify under `rules/code-hygiene.md` (REFACTOR). *(For pure UI polish or legacy modules without JVM test setup, log `TDD: n/a — <reason>`.)*
+  - **Drift Control Gate:** When `CONTRACT.md §4` is configured, run `python3 scripts/check-contract-drift.py plans/<EPIC>/CONTRACT.md --src-dir app/src/main` and `./gradlew testDebugUnitTest --tests '*ContractTest'`.
   - **Mergeable discipline:** `step-02` (walking skeleton) merges behind a feature flag or unreachable router.
-  - **Tests & Budget check:** At most one test file per step; `git diff --stat <target> -- . ':!*/res/*'` (≤ 300 lines).
+  - **Tests & Budget check:** At most one behavioral test file (+ optional `*ContractTest`) per step; `git diff --stat <target> -- . ':!*/res/*'` (≤ 300 lines).
   - **Compaction on `DONE`:** Once merged, drop checked-off boilerplate tasks and compact `step-01` inside `<details>` into 1–3 lines of permanent **Technical Decisions** (files, classes, flags, DI seams).
   - **Repeat:** Commit/ship MR via `/ship-mr`, then **run `/clear`** before starting `step-02` in a new session.
 

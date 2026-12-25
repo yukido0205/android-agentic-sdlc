@@ -79,15 +79,18 @@ alone must not show success it cannot prove.
 - If the plans folder is gitignored, **code comments must not cite it** — state
   the reason itself.
 
-## Tests per step
+## Tests per step (Inner Loop — Pragmatic TDD)
 
-- **At most one test file per step**, at the highest layer of the slice
-  (ViewModel / use case, or the screen) so it verifies Acceptance directly.
-- **Do not test**: DTOs, data models, entities, enums; repository wrappers that
+- **RED → GREEN → REFACTOR per AC:** Translate each step's Compact Gherkin `Key Acceptance` into a failing JVM test first, observe RED (behavioral assertion failure), implement the minimal slice to reach GREEN, then refactor under `rules/code-hygiene.md` while keeping tests green.
+- **Pragmatic Escape Hatch:** Pure UI polish steps (`step-05`: animations, haptics, styling) or legacy Android-coupled modules without a JVM test harness log `TDD: n/a — <reason>` and rely on Maestro E2E (`qc-tester`) as the Outer Device Gate.
+- **At most one behavioral test file per step**, at the highest layer of the slice
+  (ViewModel `handleIntent` / use case, or mapper) so it verifies Acceptance directly — plus at most one `*ContractTest` when the step introduces or consumes `CONTRACT.md §4` API fixtures.
+- **Do not test**: DTOs, data models, entities, enums in isolation; repository wrappers that
   only pass through to API/DB; plain field-copy mappers.
-- **Do test** a mapper that encodes a rule — unknown → safe state, enum
-  fallbacks, derived states. That mapper is where a slice's behaviour switches on.
-- Inline mock data over ~15 lines goes into a shared fixture.
+- **Do test**:
+  - A mapper that encodes a rule — unknown → safe state, enum fallbacks, derived states.
+  - Canonical JSON fixture deserialization + mapper fallback in `*ContractTest.kt` (gated in CI via `scripts/check-contract-drift.py` when `CONTRACT.md §4` is present).
+- Inline mock data over ~15 lines goes into a shared fixture under `src/test/resources/fixtures/<feature>/`.
 
 ## Step status
 

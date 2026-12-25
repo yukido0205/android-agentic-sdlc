@@ -68,7 +68,8 @@ Check `plans/<EPIC>/PLAN.md`. Confirm gates passed: every `question-<NN>` in `§
 ### Step 1 — Version the Technical Contract (`init`)
 
 Extract the SMALLEST shared surface every story touches: domain models, Repository/UseCase signatures, UI state/events, navigation keys. Encode rules in types (sealed/enum fields). Android UI state follows MVI `handleIntent` (repo workflow §1a).
-Write `plans/<EPIC>/CONTRACT.md` from `assets/CONTRACT.template.md`. Kotlin patterns → `references/mobile-contracts.md`.
+When the epic consumes or introduces external API payloads, also populate `§4 API Schemas & Canonical Fixtures` in `CONTRACT.md` (`happy`, `anomaly`, `error` fixtures + `*ContractTest` target) so drift can be gated in CI via `scripts/check-contract-drift.py` (leave `§4` omitted/`n/a` for local-only features).
+Write `plans/<EPIC>/CONTRACT.md` from `assets/CONTRACT.template.md`. Kotlin patterns & `*ContractTest` templates → `references/mobile-contracts.md`.
 
 ### Step 2a — List the slices (`init`)
 
@@ -98,18 +99,19 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
 1. **Phase A — Just-In-Time (JIT) Step Micro-Plan:**
    - Read `CONTRACT.md`, `<step-id>`'s row in `PLAN.md §4`, and all prior steps' **Technical Decisions** inside `<slice-id>`'s `<details>` block (anti-hallucination anchor).
    - Scan the actual codebase *only* for the files relevant to `<step-id>`.
-   - Record `<step-id>`'s concise `Files`, `Decisions`, and `Tasks` inside `<slice-id>`'s `<details>` block in `PLAN.md §4`, and mark its table row `IN PROGRESS`.
-2. **Phase B — Scoped Implementation:**
+   - Record `<step-id>`'s concise `Files`, `Decisions`, `Verification Target` (mapping each Compact Gherkin AC to its JVM test method + any `CONTRACT.md §4` fixtures), and `Tasks` inside `<slice-id>`'s `<details>` block in `PLAN.md §4`, and mark its table row `IN PROGRESS`.
+2. **Phase B — Scoped Implementation (Inner Loop — Pragmatic TDD):**
    - Scope isolation: code **only** current step `<step-id>`. Reuse existing widgets/utils first.
-   - **Code Hygiene Guardrails (`rules/code-hygiene.md`):**
-     - *Pre-Code (Lean SOLID):* Do not introduce any new interface, wrapper, or abstraction layer not already frozen in `CONTRACT.md` unless it has 2+ implementations.
-     - *During-Code (Why-Only Docs):* Document only non-obvious intent, invariants, and workarounds.
-     - *Post-Code (YAGNI Simplify):* Once the step compiles, flatten deep nesting with guard clauses and strip debug logs/speculative flags before running tests.
-   - At most one test file at the highest layer of the slice (`handleIntent` -> state/events).
+   - **RED → GREEN → REFACTOR (Fast JVM Inner Loop per AC):**
+     1. **RED (Test First):** Translate `<step-id>`'s Compact Gherkin `Key Acceptance` (`Given/When/Then`) into a failing JVM test *before* writing production implementation (Domain/Mapper/UseCase/`*ContractTest` for `step-01`/`step-03`/`step-04`, or MVI ViewModel `handleIntent` test on `Fake*Repository` for `step-02`). Run targeted unit tests (`./gradlew testDebugUnitTest --tests '*<Target>Test*'` or `python3 scripts/gradle-build.py testDebugUnitTest --tests '*<Target>Test*'`) and confirm it **fails on assertion/behavior** (not merely a syntax error). *(Escape hatch: for pure UI polish `step-05` or legacy Android-coupled modules without a JVM test harness, explicitly log `TDD: n/a — <reason>` and proceed to GREEN + Maestro E2E.)*
+     2. **GREEN (Minimal Slice):** Implement minimal production code conforming to `CONTRACT.md` and `rules/code-hygiene.md` *Pre-Code (Lean SOLID)* (no new interface/wrapper not in `CONTRACT.md` unless 2+ implementations) & *During-Code (Why-Only Docs)* until targeted JVM tests pass.
+     3. **REFACTOR (`rules/code-hygiene.md` §3 YAGNI Simplify):** Flatten deep nesting with guard clauses, strip debug logs/speculative flags, and re-run targeted JVM tests to verify GREEN stays green.
+   - At most one behavioral test file per step at the highest layer of the slice (`handleIntent` -> state/events), plus at most one `*ContractTest` when introducing/updating `CONTRACT.md §4` API fixtures.
    - Fallback discipline: missing backend field maps to the **safe state** (`UNKNOWN`), never optimistic.
    - Ambiguity mid-step: stop, add a `question-<NN>` to `PLAN.md §2`, do not guess.
    - Deferred work / discovered debt goes directly into `PLAN.md §5 Follow-ups & Phase 2`.
-3. **Phase C — Independent Review, QC Verify, Ship, Compact & `/clear`:**
+3. **Phase C — Drift Gate, Independent Review, QC Verify, Ship, Compact & `/clear`:**
+   - **Contract Drift Gate (Opt-In by Presence):** If `plans/<EPIC>/CONTRACT.md` has `§4` entries, run `check-contract-drift.py` (checking `scripts/check-contract-drift.py`, `.agents/scripts/check-contract-drift.py`, or `.claude/scripts/check-contract-drift.py`) with `--src-dir <src>` (and `--git-base <base>` if available), plus `./gradlew testDebugUnitTest --tests '*ContractTest'`. *(If the script is not installed yet on an older symlinked project, print a 1-line tip to re-run `install.sh` and continue cleanly; if `CONTRACT.md` has no `§4`, skip cleanly.)*
    - **Independent Code Review (`code-reviewer`):** After Phase B compiles and unit tests pass, spawn the read-only **`code-reviewer`** agent (`agents/code-reviewer.md`) with `plans/<EPIC>/CONTRACT.md`, `<step-id>`'s row & `<details>` in `PLAN.md §4`, and `git diff <base>...HEAD` (never the Coder's reasoning). Audits requirement/contract alignment, production blast radius, and `rules/code-hygiene.md` (the ~300-line MR size target is advisory, never a blocker). Resolve all 🔴 Blockers before shipping.
    - **Independent QC Verification (`qc-tester`):** For steps with observable UI/device ACs (`step-02`+, may run **in parallel** with `code-reviewer` after build), spawn **`qc-tester`** (`agents/qc-tester.md`) with `<step-id>`'s Key Acceptance lines from `PLAN.md §4` and `.maestro/<EPIC>/` path. It writes/updates `plans/<EPIC>/qc-checklist.md`, proves & freezes flows via `test-author` or runs `suite-runner.py -m step --install`, and returns a QC Report (never edits production code). *(For pure no-UI `step-01`, unit tests suffice; note device QC skipped in MR.)*
    - Run `ship-mr` Steps 1–3 with `code-reviewer` + `qc-tester` evidence to generate the commit/MR description.

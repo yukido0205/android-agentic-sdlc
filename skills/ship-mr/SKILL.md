@@ -30,7 +30,8 @@ Before writing any MR description, audit the change:
 
 Check the following before approving readiness to ship:
 - [ ] **Linter / Formatting:** Run the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). Zero new violations allowed.
-- [ ] **Unit Tests:** Relevant feature unit tests pass.
+- [ ] **TDD Inner Loop & Unit Tests:** Relevant feature JVM unit tests observed RED before implementation and pass GREEN after refactor (or explicitly noted `TDD: n/a — <reason>` for pure UI polish / legacy modules without JVM test setup).
+- [ ] **Drift Control Gate (Opt-In by Presence):** When `CONTRACT.md §4` is configured, `check-contract-drift.py` (if installed via `install.sh`) and `*ContractTest` suite pass with zero schema/fixture/frozen-contract drift. *(Skip cleanly on legacy contracts without `§4`.)*
 - [ ] **E2E / Device Tests:** AC-1 (reproduction) passes; regression suite passes.
 - [ ] **Negative Control (Bug fixes):** The test or flow fails on unfixed code and passes with the fix.
 
@@ -64,7 +65,8 @@ Brief 2-3 sentence overview of what changed and why.
   - Fixed race condition in `...`
 
 ## Testing Evidence
-- [x] **Unit Tests:** `<X> passing` (`<TestClass>`)
+- [x] **Unit Tests (TDD RED → GREEN):** `<X> passing` (`<TestClass>`) *(or `TDD: n/a — <reason>`)*
+- [x] **Contract & Drift Gate:** `check-contract-drift.py` PASS + `*ContractTest` passing *(or `n/a — no CONTRACT.md §4`)*
 - [x] **Device / Maestro E2E:**
   - Repro Flow (`ac-01-repro.yaml`): **PASS**
   - Regression Flows: **PASS** (`<folder>/`)
