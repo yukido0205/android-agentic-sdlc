@@ -139,5 +139,5 @@ Print push command (`git push -u origin <branch>`) and MR body. User pushes.
 - **Zero Code Before Gate 1:** Phase 1 is strictly read-only.
 - **Allowlist Scope Enforcement:** `git diff --name-only` must never exceed Direct Impact files. Max 300 lines diff per step.
 - **Decoupled Build & Install:** Use `./gradlew assembleDebug` (or `python3 scripts/gradle-build.py assembleDebug` inside `.worktrees/`) to compile; use `suite-runner.py --install` to deploy to device. Raw `./gradlew installDebug` without `ANDROID_SERIAL` is mechanically blocked.
-- **Single-File State Tracking:** All status lives in `plans/<TICKET>/flow-task.md`. Never generate redundant markdown files.
+- **Single-File State Tracking:** All status lives in `plans/<TICKET>/flow-task.md` (except `plans/<TICKET>/qc-checklist.md` authored exclusively by `qc-tester`). Never generate redundant markdown files.
 - **Strict Selector Quality:** Author Maestro flows using semantic selectors (`id:` / `text:`). Coordinate taps (`point:`) are blocked by `pre-tool-guard.py`.

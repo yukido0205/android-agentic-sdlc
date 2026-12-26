@@ -2,7 +2,7 @@
 # install.sh — 1-click installer for android-agentic-sdlc (Antigravity, Gemini CLI, Claude Code)
 #
 # Usage:
-#   ./install.sh --project /path/to/android-app [--target agy|claude|all] [--copy]
+#   ./install.sh --project /path/to/android-app [--target agy|claude|all] [--copy] [--with-root-scripts]
 #   ./install.sh --global [--target agy|claude|all] [--copy]
 
 set -euo pipefail
@@ -12,19 +12,21 @@ TARGET="all"
 MODE="symlink"
 SCOPE=""
 PROJECT_DIR=""
+WITH_ROOT_SCRIPTS="false"
 
 usage() {
   cat <<EOF
 Usage:
-  ./install.sh --project <path-to-android-repo> [--target agy|claude|all] [--copy]
+  ./install.sh --project <path-to-android-repo> [--target agy|claude|all] [--copy] [--with-root-scripts]
   ./install.sh --global [--target agy|claude|all] [--copy]
 
 Options:
-  --project <dir>   Install into a specific Android project workspace (.agents/ and/or .claude/)
-  --global          Install globally (~/.gemini/config/ and/or ~/.claude/)
-  --target <name>   Platform: 'agy' (Antigravity & Gemini CLI), 'claude' (Claude Code), or 'all' (default: all)
-  --copy            Copy files instead of creating symlinks (default: symlink so 'git pull' auto-updates)
-  -h, --help        Show this help message
+  --project <dir>       Install into a specific Android project workspace (.agents/ and/or .claude/)
+  --global              Install globally (~/.gemini/config/ and/or ~/.claude/)
+  --target <name>       Platform: 'agy' (Antigravity & Gemini CLI), 'claude' (Claude Code), or 'all' (default: all)
+  --copy                Copy files instead of creating symlinks (default: symlink so 'git pull' auto-updates)
+  --with-root-scripts   Also symlink/copy helper scripts into <project>/scripts/ (opt-in to keep git status clean)
+  -h, --help            Show this help message
 EOF
   exit 1
 }
@@ -46,6 +48,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --copy)
       MODE="copy"
+      shift
+      ;;
+    --with-root-scripts)
+      WITH_ROOT_SCRIPTS="true"
       shift
       ;;
     -h|--help)
@@ -118,6 +124,77 @@ install_into_dir() {
   fi
 }
 
+register_claude_pretool_hook() {
+  local settings_file="$1"
+  python3 - "$settings_file" <<'PY'
+import json
+import os
+import sys
+
+settings_path = sys.argv[1]
+hook_cmd = (
+    'python3 -c \'import os,runpy; '
+    'p=next((x for x in [".claude/hooks/scripts/pre-tool-guard.py",'
+    'os.path.expanduser("~/.claude/hooks/scripts/pre-tool-guard.py")] '
+    'if os.path.exists(x)), None); '
+    'p and runpy.run_path(p, run_name="__main__")\''
+)
+hook_entry = {
+    "matcher": "Write|Edit|MultiEdit|Bash",
+    "hooks": [
+        {
+            "type": "command",
+            "command": hook_cmd,
+            "timeout": 5,
+        }
+    ],
+}
+
+data = {}
+if os.path.exists(settings_path):
+    try:
+        with open(settings_path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+        if not isinstance(loaded, dict):
+            print(f"⚠️  Skipped PreToolUse hook registration: {settings_path} is not a JSON object.")
+            sys.exit(0)
+        data = loaded
+    except Exception as exc:
+        print(f"⚠️  Skipped PreToolUse hook registration: could not parse {settings_path} ({exc}).")
+        sys.exit(0)
+
+hooks = data.setdefault("hooks", {})
+if not isinstance(hooks, dict):
+    print(f"⚠️  Skipped PreToolUse hook registration: 'hooks' in {settings_path} is not a JSON object.")
+    sys.exit(0)
+
+pre_tool = hooks.setdefault("PreToolUse", [])
+if not isinstance(pre_tool, list):
+    print(f"⚠️  Skipped PreToolUse hook registration: 'hooks.PreToolUse' in {settings_path} is not a list.")
+    sys.exit(0)
+
+already_registered = any(
+    isinstance(entry, dict)
+    and any(
+        isinstance(h, dict) and "pre-tool-guard.py" in str(h.get("command", ""))
+        for h in (entry.get("hooks") or [])
+    )
+    for entry in pre_tool
+)
+
+if already_registered:
+    print(f"ℹ️  Claude Code PreToolUse hook already registered -> {settings_path}")
+    sys.exit(0)
+
+pre_tool.append(hook_entry)
+os.makedirs(os.path.dirname(settings_path), exist_ok=True)
+with open(settings_path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+print(f"✅ Registered Claude Code PreToolUse hook -> {settings_path}")
+PY
+}
+
 if [[ "$SCOPE" == "project" ]]; then
   if [[ -z "$PROJECT_DIR" || ! -d "$PROJECT_DIR" ]]; then
     echo "Error: Project directory '$PROJECT_DIR' does not exist."
@@ -133,14 +210,17 @@ if [[ "$SCOPE" == "project" ]]; then
   if [[ "$TARGET" == "claude" || "$TARGET" == "all" ]]; then
     install_into_dir "$PROJECT_DIR/.claude" "false" "claude"
     echo "✅ Installed for Claude Code              -> $PROJECT_DIR/.claude/ ($MODE)"
+    register_claude_pretool_hook "$PROJECT_DIR/.claude/settings.local.json"
   fi
 
-  mkdir -p "$PROJECT_DIR/scripts"
-  link_or_copy "$REPO_DIR/scripts/init-worktree.sh" "$PROJECT_DIR/scripts/init-worktree.sh"
-  link_or_copy "$REPO_DIR/scripts/init_worktree.py" "$PROJECT_DIR/scripts/init_worktree.py"
-  link_or_copy "$REPO_DIR/scripts/gradle-build.py" "$PROJECT_DIR/scripts/gradle-build.py"
-  link_or_copy "$REPO_DIR/scripts/maestro-mcp-wrapper.py" "$PROJECT_DIR/scripts/maestro-mcp-wrapper.py"
-  echo "✅ Installed Worktree, Build & MCP Wrapper Scripts -> $PROJECT_DIR/scripts/ ($MODE)"
+  if [[ "$WITH_ROOT_SCRIPTS" == "true" ]]; then
+    mkdir -p "$PROJECT_DIR/scripts"
+    link_or_copy "$REPO_DIR/scripts/init-worktree.sh" "$PROJECT_DIR/scripts/init-worktree.sh"
+    link_or_copy "$REPO_DIR/scripts/init_worktree.py" "$PROJECT_DIR/scripts/init_worktree.py"
+    link_or_copy "$REPO_DIR/scripts/gradle-build.py" "$PROJECT_DIR/scripts/gradle-build.py"
+    link_or_copy "$REPO_DIR/scripts/maestro-mcp-wrapper.py" "$PROJECT_DIR/scripts/maestro-mcp-wrapper.py"
+    echo "✅ Installed Worktree, Build & MCP Wrapper Scripts -> $PROJECT_DIR/scripts/ ($MODE)"
+  fi
 elif [[ "$SCOPE" == "global" ]]; then
   if [[ "$TARGET" == "agy" || "$TARGET" == "all" ]]; then
     install_into_dir "$HOME/.gemini/config" "true" "agy"
@@ -150,5 +230,6 @@ elif [[ "$SCOPE" == "global" ]]; then
   if [[ "$TARGET" == "claude" || "$TARGET" == "all" ]]; then
     install_into_dir "$HOME/.claude" "false" "claude"
     echo "✅ Installed globally for Claude Code              -> $HOME/.claude/ ($MODE)"
+    register_claude_pretool_hook "$HOME/.claude/settings.json"
   fi
 fi

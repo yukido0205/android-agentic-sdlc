@@ -248,12 +248,12 @@ If you prefer manual setup instead of `./install.sh`, place or symlink files as 
 
 | Target Platform | Workspace Path (Per-Project) | Global Path (Machine-Wide) |
 | :--- | :--- | :--- |
-| **Antigravity & Gemini CLI** | `<android-repo>/.agents/skills/*`<br>`<android-repo>/.agents/rules/code-hygiene.md`<br>`<android-repo>/.agents/hooks.json`<br>`<android-repo>/.agents/hooks/scripts/pre-tool-guard.py` | `~/.gemini/config/skills/*`<br>`~/.gemini/config/rules/code-hygiene.md`<br>`~/.gemini/config/hooks.json`<br>`~/.gemini/config/hooks/scripts/pre-tool-guard.py` |
+| **Antigravity & Gemini CLI** | `<android-repo>/.agents/skills/*`<br>`<android-repo>/.agents/agents/*`<br>`<android-repo>/.agents/rules/code-hygiene.md`<br>`<android-repo>/.agents/hooks.json`<br>`<android-repo>/.agents/hooks/scripts/pre-tool-guard.py` | `~/.gemini/config/skills/*`<br>`~/.gemini/config/agents/*`<br>`~/.gemini/config/rules/code-hygiene.md`<br>`~/.gemini/config/hooks.json`<br>`~/.gemini/config/hooks/scripts/pre-tool-guard.py` |
 | **Claude Code** | `<android-repo>/.claude/skills/*`<br>`<android-repo>/.claude/agents/*`<br>`<android-repo>/.claude/rules/code-hygiene.md`<br>`<android-repo>/.claude/hooks/scripts/pre-tool-guard.py` | `~/.claude/skills/*`<br>`~/.claude/agents/*`<br>`~/.claude/rules/code-hygiene.md`<br>`~/.claude/hooks/scripts/pre-tool-guard.py` |
 
-### Enabling `PreToolUse` Guard in Claude Code (`.claude/settings.json`)
+### Enabling `PreToolUse` Guard in Claude Code (`.claude/settings.local.json` / `~/.claude/settings.json`)
 
-Antigravity and Gemini CLI automatically load `hooks.json` installed by `./install.sh`. For **Claude Code**, add the following `PreToolUse` entry to `<android-repo>/.claude/settings.json` (or `~/.claude/settings.json` for global installs) to activate `pre-tool-guard.py`:
+Antigravity and Gemini CLI automatically load `hooks.json` installed by `./install.sh`, and `./install.sh --target claude` (or `--target all`) automatically registers `PreToolUse` into `<android-repo>/.claude/settings.local.json` (project) or `~/.claude/settings.json` (global). If you are installing manually for **Claude Code**, add the following `PreToolUse` entry to activate `pre-tool-guard.py`:
 
 ```json
 {

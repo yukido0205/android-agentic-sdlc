@@ -49,11 +49,44 @@ GRADLE_READ_ONLY_FLAGS = {"--version", "-v", "--help", "-h", "--status"}
 GRADLE_LOCK_DIR = pathlib.Path("/tmp/android_gradle_locks")
 
 
-def reply(decision: str, reason: str = "") -> None:
+_PROTOCOL = "antigravity"
+_CLAUDE_DECISION_MAP = {
+    "allow": "allow",
+    "deny": "deny",
+    "force_ask": "ask",
+    "ask": "ask",
+}
+
+
+def detect_protocol(data: dict) -> str:
+    """Detect whether the incoming hook payload follows Antigravity or Claude Code format."""
+    if "toolCall" in data:
+        return "antigravity"
+    if "tool_name" in data or "tool_input" in data or data.get("hook_event_name") == "PreToolUse":
+        return "claude"
+    return "antigravity"
+
+
+def format_reply(decision: str, reason: str = "", protocol: str | None = None) -> dict:
+    """Build the JSON response payload for Antigravity or Claude Code PreToolUse."""
+    proto = protocol or _PROTOCOL
+    if proto == "claude":
+        hook_out = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": _CLAUDE_DECISION_MAP.get(decision, "allow"),
+        }
+        if reason:
+            hook_out["permissionDecisionReason"] = reason
+        return {"hookSpecificOutput": hook_out}
+
     payload = {"decision": decision}
     if reason:
         payload["reason"] = reason
-    print(json.dumps(payload))
+    return payload
+
+
+def reply(decision: str, reason: str = "") -> None:
+    print(json.dumps(format_reply(decision, reason)))
     sys.exit(0)
 
 
@@ -393,11 +426,18 @@ def check_run_command(args: dict, hook_data: dict) -> None:
 
 
 def main() -> None:
+    global _PROTOCOL
+    _PROTOCOL = "antigravity"
     try:
         data = json.load(sys.stdin)
     except Exception:
         # Fail-open if stdin is malformed so we never deadlock the agent loop
         reply("allow")
+
+    if not isinstance(data, dict):
+        reply("allow")
+
+    _PROTOCOL = detect_protocol(data)
 
     # Support both Antigravity/Gemini (`toolCall`) and Claude Code (`tool_name` / `tool_input`) payloads
     tool_call = data.get("toolCall") or {}
