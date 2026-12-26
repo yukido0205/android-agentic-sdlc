@@ -1,0 +1,286 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 660" width="1600" height="660" role="img" aria-label="How the AI Agent Team Works">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .title { font-size: 28px; font-weight: 700; fill: #111827; }
+      .subtitle { font-size: 13.5px; font-weight: 400; fill: #4B5563; }
+      .col-title { font-size: 13px; font-weight: 700; fill: #111827; letter-spacing: 0.4px; }
+      .col-sub-blue { font-size: 11.5px; font-weight: 500; fill: #2563EB; }
+      .col-sub-red { font-size: 11.5px; font-weight: 500; fill: #DC2626; }
+      .col-sub-purple { font-size: 11.5px; font-weight: 500; fill: #7C3AED; }
+      .col-sub-amber { font-size: 11.5px; font-weight: 500; fill: #B45309; }
+      .card-title { font-size: 13.5px; font-weight: 700; fill: #111827; }
+      .card-sub { font-size: 11px; font-weight: 400; fill: #4B5563; }
+      .pill-text { font-size: 10.5px; font-weight: 600; fill: #FFFFFF; }
+      .legend-hdr { font-size: 18px; font-weight: 700; fill: #111827; }
+      .leg-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px; }
+      .leg-body { font-size: 11.5px; font-weight: 400; fill: #1F2937; }
+      .leg-cmd { font-size: 9.5px; font-weight: 600; fill: #374151; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+
+    <filter id="cardShadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+
+    <marker id="arrowGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#6B7280"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#3B82F6"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#EF6C57"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#8B5CF6"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D99B26"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22A06B"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="1600" height="660" rx="16" fill="#FFFFFF"/>
+
+  <!-- Header -->
+  <text x="32" y="50" class="font title">How the AI Agent Team Works</text>
+  <text x="32" y="74" class="font subtitle">An organized AI agent crew with built-in safety rails, independent quality checkers, and 3 human approval checkpoints in the development lifecycle.</text>
+
+  <!-- ==================== COLUMN 1: INTAKE & ROUTING ==================== -->
+  <rect x="32" y="102" width="236" height="316" rx="14" fill="#F3F4F6" stroke="#D1D5DB" stroke-width="1.5"/>
+  <text x="150" y="130" text-anchor="middle" class="font col-title">1. INTAKE &amp; ROUTING</text>
+
+  <!-- Your Request card -->
+  <rect x="46" y="218" width="84" height="84" rx="10" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <!-- Code file icon -->
+  <g transform="translate(76, 232)" fill="none" stroke="#4B5563" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 2h10l6 6v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/>
+    <polyline points="14 2 14 8 20 8"/>
+    <polyline points="9 14 7 16 9 18"/>
+    <polyline points="13 14 15 16 13 18"/>
+  </g>
+  <text x="88" y="286" text-anchor="middle" class="font" font-size="11.5" font-weight="600" fill="#1F2937">Your Request</text>
+
+  <!-- Arrow Request -> Diamond -->
+  <line x1="130" y1="260" x2="152" y2="260" stroke="#6B7280" stroke-width="1.8" marker-end="url(#arrowGray)"/>
+
+  <!-- Decision Diamond -->
+  <polygon points="205,212 254,260 205,308 156,260" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <text x="205" y="256" text-anchor="middle" class="font" font-size="11.5" font-weight="600" fill="#1F2937">What kind</text>
+  <text x="205" y="272" text-anchor="middle" class="font" font-size="11.5" font-weight="600" fill="#1F2937">of work?</text>
+
+  <!-- ==================== COLUMN 2: PLANNING & AI AGENTS ==================== -->
+  <rect x="358" y="102" width="236" height="316" rx="14" fill="#EAF4FF" stroke="#93C5FD" stroke-width="1.5"/>
+  <text x="476" y="128" text-anchor="middle" class="font col-title">2. PLANNING &amp; AI AGENTS</text>
+  <text x="476" y="146" text-anchor="middle" class="font col-sub-blue">Pick the Right Workflow</text>
+
+  <!-- Card 2.1: New Feature Flow -->
+  <rect x="374" y="164" width="204" height="66" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(388, 183)" fill="none" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2" y="6" width="16" height="16" rx="3" fill="#DCFCE7"/>
+    <path d="M10 6V4a2 2 0 0 1 4 0v2M18 12h2a2 2 0 0 1 0 4h-2"/>
+  </g>
+  <text x="422" y="193" class="font card-title">New Feature Flow</text>
+  <text x="422" y="211" class="font card-sub">Feature &amp; Slicing Agent</text>
+
+  <!-- Card 2.2: Bug Fix Flow -->
+  <rect x="374" y="246" width="204" height="66" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(388, 265)" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6" y="6" width="10" height="14" rx="5" fill="#DBEAFE"/>
+    <path d="M11 6V3M4 10l2 1M18 10l-2 1M3 15h3M16 15h3M5 20l2-2M17 20l-2-2"/>
+  </g>
+  <text x="422" y="275" class="font card-title">Bug Fix Flow</text>
+  <text x="422" y="293" class="font card-sub">Diagnosis &amp; Fix Agent</text>
+
+  <!-- Card 2.3: Parallel Task Queue -->
+  <rect x="374" y="328" width="204" height="66" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(388, 347)" fill="none" stroke="#0284C7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2" y="4" width="18" height="4" rx="1.5" fill="#E0F2FE"/>
+    <rect x="2" y="11" width="18" height="4" rx="1.5" fill="#E0F2FE"/>
+    <rect x="2" y="18" width="18" height="4" rx="1.5" fill="#E0F2FE"/>
+  </g>
+  <text x="422" y="357" class="font card-title">Parallel Task Queue</text>
+  <text x="422" y="375" class="font card-sub">Multi-Task Queue Agent</text>
+
+  <!-- ==================== COLUMN 3: ALWAYS-ON SAFETY RAILS ==================== -->
+  <rect x="694" y="102" width="236" height="316" rx="14" fill="#FEF0EE" stroke="#FCA5A5" stroke-width="1.5"/>
+  <text x="812" y="128" text-anchor="middle" class="font col-title">3. ALWAYS-ON SAFETY RAILS</text>
+  <text x="812" y="146" text-anchor="middle" class="font col-sub-red">Safety &amp; Guardrail Agents</text>
+
+  <!-- Card 3.1: Clean Code Rules -->
+  <rect x="710" y="164" width="204" height="66" rx="10" fill="#FFFFFF" stroke="#F87171" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(724, 183)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 2l8 3.5v6c0 5.2-3.4 9.2-8 10.5-4.6-1.3-8-5.3-8-10.5v-6L11 2z" fill="#FEE2E2"/>
+    <polyline points="7.5 12 10 14.5 14.5 9.5"/>
+  </g>
+  <text x="758" y="193" class="font card-title">Clean Code Rules</text>
+  <text x="758" y="211" class="font card-sub">Always-On Hygiene Rule</text>
+
+  <!-- Card 3.2: Allowed File Lock -->
+  <rect x="710" y="246" width="204" height="66" rx="10" fill="#FFFFFF" stroke="#F87171" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(724, 265)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="10" width="14" height="11" rx="2.5" fill="#FEE2E2"/>
+    <path d="M7 10V7a4 4 0 0 1 8 0v3"/>
+    <circle cx="11" cy="15.5" r="1.2" fill="#DC2626"/>
+  </g>
+  <text x="758" y="275" class="font card-title">Allowed File Lock</text>
+  <text x="758" y="293" class="font card-sub">Blast Radius Guard</text>
+
+  <!-- Card 3.3: Auto Safety Blocker -->
+  <rect x="710" y="328" width="204" height="66" rx="10" fill="#FFFFFF" stroke="#F87171" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(724, 347)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 2l8 3.5v6c0 5.2-3.4 9.2-8 10.5-4.6-1.3-8-5.3-8-10.5v-6L11 2z" fill="#FEE2E2"/>
+    <line x1="11" y1="8.5" x2="11" y2="13"/>
+    <circle cx="11" cy="16" r="0.9" fill="#DC2626"/>
+  </g>
+  <text x="758" y="357" class="font card-title">Auto Safety Blocker</text>
+  <text x="758" y="375" class="font card-sub">Pre-Tool Guard (&lt;20ms)</text>
+
+  <!-- ==================== COLUMN 4: INDEPENDENT QUALITY TEAM ==================== -->
+  <rect x="1038" y="102" width="228" height="316" rx="14" fill="#F3EEFF" stroke="#C4B5FD" stroke-width="1.5"/>
+  <text x="1152" y="128" text-anchor="middle" class="font col-title">4. INDEPENDENT QA TEAM</text>
+  <text x="1152" y="146" text-anchor="middle" class="font col-sub-purple">QA &amp; Testing Agents</text>
+
+  <!-- Card 4.1: Code Auditor -->
+  <rect x="1054" y="196" width="196" height="68" rx="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(1067, 217)" fill="none" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="14" height="12" rx="3" fill="#EDE9FE"/>
+    <circle cx="7.5" cy="11" r="1.2" fill="#7C3AED"/>
+    <circle cx="12.5" cy="11" r="1.2" fill="#7C3AED"/>
+    <line x1="10" y1="2" x2="10" y2="5"/>
+  </g>
+  <text x="1098" y="226" class="font card-title">Code Auditor</text>
+  <text x="1098" y="244" class="font card-sub">Read-Only Code Reviewer</text>
+
+  <!-- Card 4.2: Real Phone Tester -->
+  <rect x="1054" y="288" width="196" height="68" rx="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <g transform="translate(1067, 309)" fill="none" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5" y="2" width="11" height="19" rx="2.2" fill="#EDE9FE"/>
+    <line x1="9" y1="18" x2="12" y2="18"/>
+  </g>
+  <text x="1098" y="318" class="font card-title">Real Phone Tester</text>
+  <text x="1098" y="336" class="font card-sub">Live Emulator QA Agent</text>
+
+  <!-- ==================== COLUMN 5: APPROVAL & RELEASE ==================== -->
+  <rect x="1340" y="102" width="232" height="316" rx="14" fill="#FEF7E0" stroke="#FCD34D" stroke-width="1.5"/>
+  <text x="1456" y="128" text-anchor="middle" class="font col-title">5. APPROVAL &amp; RELEASE</text>
+  <text x="1456" y="146" text-anchor="middle" class="font col-sub-amber">Human-in-the-Loop</text>
+
+  <!-- Card 5.1: 3 Human Checkpoints -->
+  <rect x="1350" y="226" width="80" height="92" rx="10" fill="#FDECC8" stroke="#EAB308" stroke-width="1.6" filter="url(#cardShadow)"/>
+  <g transform="translate(1378, 239)" fill="none" stroke="#B45309" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="8" cy="6" r="3"/>
+    <path d="M2 16c0-3 2.5-5 6-5s6 2 6 5"/>
+    <circle cx="16.5" cy="7" r="2.3"/>
+    <path d="M16 11.5c2.2.4 4 2 4 4.5"/>
+  </g>
+  <text x="1390" y="278" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#78350F">3 Human</text>
+  <text x="1390" y="294" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#78350F">Checkpoints</text>
+
+  <!-- Arrow 3 Human Checkpoints -> Verified and Ready -->
+  <line x1="1430" y1="272" x2="1484" y2="272" stroke="#22A06B" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <rect x="1431" y="246" width="52" height="17" rx="8.5" fill="#22A06B"/>
+  <text x="1457" y="258" text-anchor="middle" class="font" font-size="9.5" font-weight="600" fill="#FFFFFF">Approved</text>
+
+  <!-- Card 5.2: Verified and Ready -->
+  <rect x="1490" y="226" width="72" height="92" rx="10" fill="#D1FAE5" stroke="#16A34A" stroke-width="1.6" filter="url(#cardShadow)"/>
+  <g transform="translate(1515, 240)" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="9" fill="#BBF7D0"/>
+    <polyline points="7.5 11.5 10 14 15 8.5"/>
+  </g>
+  <text x="1526" y="278" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#14532D">Verified</text>
+  <text x="1526" y="294" text-anchor="middle" class="font" font-size="11" font-weight="700" fill="#14532D">&amp; Ready</text>
+
+  <!-- ==================== CONNECTORS & PILLS ==================== -->
+
+  <!-- Col 1 -> Col 2 (Blue fan-out) -->
+  <path d="M 254 260 L 278 260 L 278 197 L 368 197" fill="none" stroke="#3B82F6" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <rect x="284" y="187" width="66" height="20" rx="10" fill="#3B82F6"/>
+  <text x="317" y="200.5" text-anchor="middle" class="font pill-text">Build new</text>
+
+  <path d="M 254 260 L 278 260 L 278 279 L 368 279" fill="none" stroke="#3B82F6" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <rect x="284" y="269" width="66" height="20" rx="10" fill="#3B82F6"/>
+  <text x="317" y="282.5" text-anchor="middle" class="font pill-text">Fix broken</text>
+
+  <path d="M 254 260 L 278 260 L 278 361 L 368 361" fill="none" stroke="#3B82F6" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <rect x="278" y="351" width="76" height="20" rx="10" fill="#3B82F6"/>
+  <text x="316" y="364.5" text-anchor="middle" class="font pill-text">Many tickets</text>
+
+  <!-- Col 2 -> Col 3 (Coral straight arrows) -->
+  <line x1="578" y1="197" x2="704" y2="197" stroke="#EF6C57" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <rect x="602" y="187" width="76" height="20" rx="10" fill="#EF6C57"/>
+  <text x="640" y="200.5" text-anchor="middle" class="font pill-text">Guides edits</text>
+
+  <line x1="578" y1="279" x2="704" y2="279" stroke="#EF6C57" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <rect x="594" y="269" width="94" height="20" rx="10" fill="#EF6C57"/>
+  <text x="641" y="282.5" text-anchor="middle" class="font pill-text">Limits blast area</text>
+
+  <line x1="578" y1="361" x2="704" y2="361" stroke="#EF6C57" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <rect x="602" y="351" width="78" height="20" rx="10" fill="#EF6C57"/>
+  <text x="641" y="364.5" text-anchor="middle" class="font pill-text">Safe changes</text>
+
+  <!-- Col 3 -> Col 4 (Purple split) -->
+  <path d="M 914 279 L 936 279 L 936 230 L 1048 230" fill="none" stroke="#8B5CF6" stroke-width="2" marker-end="url(#arrowPurple)"/>
+  <rect x="939" y="220" width="104" height="20" rx="10" fill="#8B5CF6"/>
+  <text x="991" y="233.5" text-anchor="middle" class="font pill-text">Safe changes only</text>
+
+  <path d="M 914 279 L 936 279 L 936 322 L 1048 322" fill="none" stroke="#8B5CF6" stroke-width="2" marker-end="url(#arrowPurple)"/>
+  <rect x="939" y="312" width="104" height="20" rx="10" fill="#8B5CF6"/>
+  <text x="991" y="325.5" text-anchor="middle" class="font pill-text">Safe changes only</text>
+
+  <!-- Col 4 -> Col 5 (Amber merge to 3 Human Checkpoints) -->
+  <path d="M 1250 230 L 1330 230 L 1330 262 L 1344 262" fill="none" stroke="#D99B26" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <rect x="1256" y="220" width="72" height="20" rx="10" fill="#D99B26"/>
+  <text x="1292" y="233.5" text-anchor="middle" class="font pill-text">Attach proof</text>
+
+  <path d="M 1250 322 L 1330 322 L 1330 282 L 1344 282" fill="none" stroke="#D99B26" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <rect x="1256" y="312" width="72" height="20" rx="10" fill="#D99B26"/>
+  <text x="1292" y="325.5" text-anchor="middle" class="font pill-text">Attach proof</text>
+
+  <!-- Feedback loop: 3 Human Checkpoints -> Column 2 -->
+  <path d="M 1390 318 L 1390 446 Q 1390 456 1380 456 L 486 456 Q 476 456 476 446 L 476 424" fill="none" stroke="#EF6C57" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrowRed)"/>
+  <rect x="880" y="446" width="108" height="20" rx="10" fill="#EF6C57"/>
+  <text x="934" y="459.5" text-anchor="middle" class="font pill-text">Request changes</text>
+
+  <!-- ==================== QUICK LEGEND & SKILL MAPPING ==================== -->
+  <text x="32" y="496" class="font legend-hdr">Quick Legend &amp; Skill Mapping</text>
+
+  <!-- Legend 1: Yellow -->
+  <rect x="32" y="512" width="294" height="122" rx="12" fill="#FEF7E0" stroke="#FCD34D" stroke-width="1.4"/>
+  <text x="48" y="536" class="font leg-title" fill="#92400E">HUMAN CHECKPOINTS</text>
+  <text x="48" y="556" class="font leg-body">You stay in control at 3 gates:</text>
+  <text x="48" y="576" class="font leg-body">1. Approve Plan</text>
+  <text x="48" y="594" class="font leg-body">2. Approve Proof</text>
+  <text x="48" y="612" class="font leg-body">3. Ship Update</text>
+
+  <!-- Legend 2: Blue -->
+  <rect x="342" y="512" width="294" height="122" rx="12" fill="#EAF4FF" stroke="#93C5FD" stroke-width="1.4"/>
+  <text x="358" y="536" class="font leg-title" fill="#1E40AF">PLANNING &amp; AI WORK</text>
+  <text x="358" y="556" class="font leg-body">Clarify specs, split into small steps,</text>
+  <text x="358" y="574" class="font leg-body">and diagnose bugs before editing.</text>
+  <text x="358" y="610" class="leg-cmd">/plan-feature · /plan-slicing · /flow-task</text>
+
+  <!-- Legend 3: Red -->
+  <rect x="652" y="512" width="294" height="122" rx="12" fill="#FEF0EE" stroke="#FCA5A5" stroke-width="1.4"/>
+  <text x="668" y="536" class="font leg-title" fill="#991B1B">SAFETY RAILS</text>
+  <text x="668" y="556" class="font leg-body">Auto-blocks risky edits &amp; locks allowed</text>
+  <text x="668" y="574" class="font leg-body">files so unrelated screens stay safe.</text>
+  <text x="668" y="610" class="leg-cmd">code-hygiene · pre-tool-guard · /guard-blast</text>
+
+  <!-- Legend 4: Violet -->
+  <rect x="962" y="512" width="294" height="122" rx="12" fill="#F3EEFF" stroke="#C4B5FD" stroke-width="1.4"/>
+  <text x="978" y="536" class="font leg-title" fill="#5B21B6">INDEPENDENT QA</text>
+  <text x="978" y="556" class="font leg-body">Fresh-eyes Code Auditor (read-only)</text>
+  <text x="978" y="574" class="font leg-body">+ Real Phone Tester verify every change.</text>
+  <text x="978" y="610" class="leg-cmd">code-reviewer · qc-tester · /test-author</text>
+
+  <!-- Legend 5: Green -->
+  <rect x="1272" y="512" width="296" height="122" rx="12" fill="#ECFDF5" stroke="#86EFAC" stroke-width="1.4"/>
+  <text x="1288" y="536" class="font leg-title" fill="#166534">VERIFIED &amp; READY</text>
+  <text x="1288" y="556" class="font leg-body">Every update ships with real phone test</text>
+  <text x="1288" y="574" class="font leg-body">proof and a clean release summary.</text>
+  <text x="1288" y="610" class="leg-cmd">/ship-mr · /test-runner · /flow-queue</text>
+</svg>

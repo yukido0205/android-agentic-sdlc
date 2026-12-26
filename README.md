@@ -43,22 +43,7 @@ To avoid wasting time or API credits, test execution is routed based on actual b
 
 Rather than stuffing every instruction into one giant system prompt, rules are separated by how strictly they need to be enforced:
 
-```mermaid
-flowchart LR
-    subgraph L1["1. Always-On Rule (Soft)"]
-        R["rules/code-hygiene.md<br/>• Keep SOLID lean<br/>• Comments explain 'why' only<br/>• Strip debug logs & test-only APIs"]
-    end
-
-    subgraph L2["2. PreToolUse Hook (<20ms, 0 Tokens)"]
-        H["hooks/scripts/pre-tool-guard.py<br/>• Blocks android.* in /domain/<br/>• Blocks coordinate taps & raw maestro CLI<br/>• Guards force-push, multi-device & worktree builds"]
-    end
-
-    subgraph L3["3. Composable Workflows (11 Skills)"]
-        S["plan-*  •  code-*  •  guard-*<br/>test-*  •  flow-*  •  ship-*<br/>Loaded only when invoked"]
-    end
-
-    L1 --> L2 --> L3
-```
+![How the AI Agent Team Works](./docs/assets/how-it-works.svg)
 
 1. **Always-On Code Hygiene (`rules/code-hygiene.md`):** Loaded automatically on every coding task with zero tool overhead. Enforces early-return guard clauses, removes leftover `Log.d` calls, and stops agents from writing filler comments to justify messy code.
 2. **Pre-Tool Mechanical Gate (`hooks/scripts/pre-tool-guard.py`):** LLMs forget instructions when context grows; Python scripts do not. Runs in `<20ms` before `write_file`, `edit_file`, or `run_command` to catch architectural leaks, fragile Maestro flows, and unsafe Git/ADB/Gradle commands.

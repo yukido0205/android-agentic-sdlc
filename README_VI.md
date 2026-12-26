@@ -43,22 +43,7 @@ Sau khi code xong, `/test-author` chứng minh trực tiếp từng AC trên má
 
 Thay vì nhồi mọi hướng dẫn vào một prompt khổng lồ, các quy tắc được tách theo mức độ bắt buộc:
 
-```mermaid
-flowchart LR
-    subgraph L1["1. Always-On Rule (Mềm)"]
-        R["rules/code-hygiene.md<br/>• Giữ SOLID tinh gọn<br/>• Comment chỉ giải thích 'tại sao'<br/>• Dọn log debug & test-only API"]
-    end
-
-    subgraph L2["2. PreToolUse Hook (<20ms, 0 Token)"]
-        H["hooks/scripts/pre-tool-guard.py<br/>• Chặn android.* trong /domain/<br/>• Chặn tap tọa độ & raw maestro CLI<br/>• Chặn force-push, multi-device & worktree build"]
-    end
-
-    subgraph L3["3. Composable Workflows (11 Skills)"]
-        S["plan-*  •  code-*  •  guard-*<br/>test-*  •  flow-*  •  ship-*<br/>Chỉ nạp khi được gọi"]
-    end
-
-    L1 --> L2 --> L3
-```
+![Cách đội ngũ AI Agent vận hành](./docs/assets/how-it-works.svg)
 
 1. **Always-On Code Hygiene (`rules/code-hygiene.md`):** Tự động nạp cho mọi tác vụ code với 0 chi phí gọi tool. Ép dùng guard clause (early-return), dọn `Log.d` thừa và chặn agent viết comment sáo rỗng để biện minh cho code rối.
 2. **Pre-Tool Mechanical Gate (`hooks/scripts/pre-tool-guard.py`):** LLM có thể quên hướng dẫn khi context phình to, còn script Python thì không. Chạy trong `<20ms` trước `write_file`, `edit_file` hoặc `run_command` để chặn rò rỉ kiến trúc, flow Maestro thiếu ổn định và các lệnh Git/ADB/Gradle nguy hiểm.
