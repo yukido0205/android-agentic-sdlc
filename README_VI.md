@@ -176,7 +176,7 @@ Cú pháp đầy đủ, tham số và cờ lệnh được tài liệu hóa chi 
 
 | Agent | Quyền hạn | Vai trò |
 | :--- | :--- | :--- |
-| **`code-reviewer`** | Chỉ đọc (`git diff` / `read_file`) | Review **tổng thể trước, chi tiết sau (2-Pass Holistic-First)** từ ngữ cảnh sạch: dựng bản đồ luồng & săn mảnh còn thiếu (kèm đối chiếu Statechart 1-1) rồi mới soi sâu từng dòng cho blast radius và hygiene (`APPROVE` / `REQUEST_CHANGES`; mốc ~300 dòng chỉ tham khảo). |
-| **`qc-tester`** | Chỉ ghi test (`qc-checklist.md` + `.maestro/**`) | Thiết kế QC Test Plan độc lập từ tài liệu (black-box), viết & đóng băng flow Maestro E2E, chạy kiểm chứng qua `suite-runner.py --install` và trả về QC Report mà không sửa production code. |
+| **`code-reviewer`** | Chỉ đọc (`git diff` / `read_file`) | Review **tổng thể trước, chi tiết sau (2-Pass Holistic-First)** từ ngữ cảnh sạch: dựng bản đồ luồng, đối chiếu Statechart 1-1 và **Layer-by-Layer Unit Test Coverage Gate** rồi soi sâu **Concurrency / State Leakage / Silent Failures**, blast radius và hygiene (`APPROVE` / `REQUEST_CHANGES`; mốc ~300 dòng chỉ tham khảo). |
+| **`qc-tester`** | Chỉ ghi test (`qc-checklist.md` + `.maestro/**`) | Thiết kế QC Test Plan độc lập phân loại 4 **Execution Modes** (`E2E-Real`, `E2E-Fault`, `E2E-Stress`, `Unit-Test-Delegated`), chạy **Playbook Concurrency & Fault-Injection 3 tầng** qua Maestro + `suite-runner.py --install`, trả verdict `PASS` / `PASS_WITH_GAPS` / `FAIL` / `BLOCKED` để không bao giờ âm thầm bỏ qua lỗi mạng/race condition. |
 
 Hai agent này có thể gọi trực tiếp hoặc chạy song song tự động ở Phase 3 của `/flow-task`, `/flow-bug` và Phase C của `/plan-slicing step`.

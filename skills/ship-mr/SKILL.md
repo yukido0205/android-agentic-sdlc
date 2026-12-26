@@ -32,8 +32,8 @@ Before writing any MR description, audit the change:
 
 Check the following before approving readiness to ship:
 - [ ] **Linter / Formatting:** Run the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). Zero new violations allowed.
-- [ ] **Unit Tests:** Relevant feature unit tests pass.
-- [ ] **E2E / Device Tests:** AC-1 (reproduction) passes; regression suite passes.
+- [ ] **Layer-by-Layer Unit Tests:** Touched logic layers (Domain / ViewModel / Data) and any `Unit-Test-Delegated` QC gaps have passing unit tests.
+- [ ] **E2E / Device Tests:** AC-1 (reproduction) passes; regression suite passes. If QC verdict is `PASS_WITH_GAPS`, every gap is explicitly listed with its verifying unit test.
 - [ ] **Negative Control (Bug fixes):** The test or flow fails on unfixed code and passes with the fix.
 
 ---
@@ -66,12 +66,12 @@ Brief 2-3 sentence overview of what changed and why.
   - Fixed race condition in `...`
 
 ## Testing Evidence
-- [x] **Unit Tests:** `<X> passing` (`<TestClass>`)
-- [x] **Device / Maestro E2E:**
-  - Repro Flow (`ac-01-repro.yaml`): **PASS**
-  - Regression Flows: **PASS** (`<folder>/`)
+- [x] **Layer-by-Layer Unit Tests:** `<X> passing` (`Domain` / `ViewModel` / `Data` — `<TestClasses>`)
+- [x] **Device / Maestro E2E (`QC Verdict: PASS | PASS_WITH_GAPS`):**
+  - `E2E-Real` / `E2E-Fault` / `E2E-Stress`: **PASS** (`<folder>/`)
+  - `Unit-Test-Delegated` Gaps *(if `PASS_WITH_GAPS`)*: None | `<TC-XX>` verified by `<UnitTestClass>`
 - [ ] **Manual / QC Checklist:**
-  - Verified on Android emulator (API XX)
+  - Verified on Android emulator (API XX) (`plans/<TICKET>/qc-checklist.md`)
 
 ## Blast Radius & Risks
 - **Impacted Areas:** `<screen or domain components>`

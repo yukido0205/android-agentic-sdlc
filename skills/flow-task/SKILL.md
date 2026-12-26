@@ -78,8 +78,8 @@ Wait for user decision. Record user response under **Decision & Step Ladder**.
    - Code strictly the current step.
    - Apply YAGNI & Simplify: flatten nesting with guard clauses, strip debug logs and speculative params.
 5. **Scope Check:** Run `git diff --name-only` against the Direct Impact Allowlist. Max 300 lines diff (excluding `res/`).
-6. **Unit Tests & Decoupled Compile:**
-   - Add unit tests for new logic (at most 1 test file per step). When a Statechart is present, cover every Transition Table row involving `Error`, `Guard=false`, `IGNORE`, or `DROP`.
+6. **Layer-by-Layer Unit Tests & Decoupled Compile:**
+   - Add focused unit tests for **each touched architectural layer with non-trivial logic** (Domain/UseCase rules & `UNKNOWN` fallbacks, ViewModel state/concurrency transitions, Data/Repository error mapping — skip pure pass-through DI/wiring). When a Statechart is present, cover every Transition Table row involving `Error`, `Guard=false`, `IGNORE`, or `DROP`.
    - Run project linter (`ktlintCheck`, `spotlessCheck`, or `detekt`).
    - **Decoupled Compile:** Run `./gradlew assembleDebug` (in `.worktrees/<TICKET>/`, use `python3 scripts/gradle-build.py assembleDebug` or `.agents/scripts/gradle-build.py` to serialize builds via OS `flock`). Build failure → fix once; if it fails again, stop. (Exit `75` / `[BUILD_SLOT_BUSY]` means another worktree is building—retry without editing code.)
 
@@ -103,14 +103,14 @@ Repeat until a round keeps no finding (max 3 rounds). After Phase 2 build succee
    - AC-01 through AC-n must pass.
    - **Negative Control:** For safety guards, verify failure on invalid state or inverted condition.
 2. **Independent Code Review (`code-reviewer` Subagent + Diff Audit):**
-   - **Delegate to `code-reviewer` (`agents/code-reviewer.md`):** Spawn the read-only `code-reviewer` subagent with only `plans/<TICKET>/flow-task.md` (Implicit Contract, Allowlist, Statechart, ACs) and `git diff <base>...HEAD` — never the Coder's reasoning. Runs a 2-pass Holistic-First audit (Flow & Completeness Map + Statechart-to-Code check first, then targeted line drill-down for blast radius, hygiene, and Allowlist; diff size `~300` lines is advisory only).
+   - **Delegate to `code-reviewer` (`agents/code-reviewer.md`):** Spawn the read-only `code-reviewer` subagent with only `plans/<TICKET>/flow-task.md` (Implicit Contract, Allowlist, Statechart, ACs), `plans/<TICKET>/qc-checklist.md` (if present, to verify `Unit-Test-Delegated` gaps), and `git diff <base>...HEAD` — never the Coder's reasoning. Runs a 2-pass Holistic-First audit (Flow & Completeness Map + Statechart-to-Code + Layer-by-Layer Unit Test Coverage Gate first, then targeted line drill-down for Concurrency/State Leakage/Silent Failures, blast radius, hygiene, and Allowlist; diff size `~300` lines is advisory only).
    - Complete `ship-mr` Step 1–2 and **Claim Check** (every comment/commit stating a cause cites a line read in this session).
-3. **Finding Resolution:** Fix kept findings (all 🔴 Blockers from `code-reviewer` and genuine failures from `qc-tester`), re-run unit tests, and append to **Loop Log**.
+3. **Finding Resolution & `PASS_WITH_GAPS` Reconciliation:** Fix kept findings (all 🔴 Blockers from `code-reviewer` and genuine failures from `qc-tester`), re-run unit tests, and append to **Loop Log**. If `qc-tester` returns `PASS_WITH_GAPS`, cross-check every `Unit-Test-Delegated` TC against `code-reviewer`'s Layer-by-Layer Test Coverage Gate (add missing unit tests in the loop), and carry the explicit gaps table to Gate 2.
    *(For Sliced track: when current step passes, commit and proceed to next step).*
 
 ### 🚦 Gate 2 — Approvals
 
-Present: `code-reviewer` Verdict & Flow/Completeness Map, Diff line count, unit test results, `qc-tester` QC Report (`plans/<TICKET>/qc-checklist.md` + live device proof), and remaining steps. Stop until answered.
+Present: `code-reviewer` Verdict, Flow/Completeness Map & Layer-by-Layer Test Gate, Diff line count, unit test results, `qc-tester` QC Report (`PASS` / `PASS_WITH_GAPS` with explicit Coverage Gaps if any, `plans/<TICKET>/qc-checklist.md` + live device proof), and remaining steps. Stop until answered.
 
 ---
 

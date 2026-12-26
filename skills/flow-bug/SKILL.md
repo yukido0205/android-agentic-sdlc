@@ -115,7 +115,7 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
    b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **`qc-tester`** (`agents/qc-tester.md`; pass only ticket ID, Acceptance bullets, `plans/<TICKET>/regression-plan.md`, `.maestro/<TICKET>/`, and `--install`; strict write scope `plans/<TICKET>/qc-checklist.md` + `.maestro/**` only — never edit app source code; returns a ≤15-line QC Report + `debug/digest_*.md` / `issues/NN-*.md` paths):
       - **New regression ACs without frozen flows:** prove live via `test-author` (Maestro MCP → freeze standalone `.yaml` + `validate-flow.py`; never `adb shell uiautomator dump`).
       - **Existing flows & regression:** run `python3 skills/test-runner/scripts/suite-runner.py plans/<TICKET>/flow-bug.md -m regression --install` (block-waits for Terminal completion — never poll `progress.log`; on failure read `debug/digest_<ac>_<ts>.md` in 1 call and fix up to 2 selector/overlay issues before returning genuine app failures to the main agent).
-   c. AC-1 (the repro) must now pass; all regression flows must also pass.
+   c. AC-1 (the repro) must now pass; all regression flows must also pass. If `qc-tester` returns `PASS_WITH_GAPS` (e.g., a race condition or HTTP fault classified as `Unit-Test-Delegated` after Tier 1–2), verify the delegated scenario is covered by a passing unit test with negative control and surface the explicit gap at Gate 2.
    d. **Negative control** — each line added for this ticket that guards new behaviour (not a line
       that checks an adjacent flow is unchanged) runs once on unfixed code: the base build, or the
       fix reverted locally and restored right after (check `git diff`). It must fail at its check,
@@ -127,8 +127,8 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
    a. `ship-mr` Step 1–2 (review + gate, no MR text yet).
    b. **Independent (`code-reviewer`)** (Full track, or any fix where a fix-shape check fired) — spawn the
       **`code-reviewer`** agent (`agents/code-reviewer.md`, read-only) with only the diff (`git diff <base>...HEAD`), the ticket's expected
-      result, the Allowlist (`plans/<TICKET>/regression-plan.md`), the **Fix-shape checks** tables, and the **Statechart Delta** (if generated). Don't give it the diagnosis or the Decision, so it
-      isn't anchored on them. Its findings go through step 3 like any other.
+      result, the Allowlist (`plans/<TICKET>/regression-plan.md`), the **Fix-shape checks** tables, `plans/<TICKET>/qc-checklist.md` (if present, to verify `Unit-Test-Delegated` gaps), and the **Statechart Delta** (if generated). Don't give it the diagnosis or the Decision, so it
+      isn't anchored on them. Its findings (including Concurrency/State Leakage/Silent Failures and Layer-by-Layer Unit Test Coverage Gate) go through step 3 like any other.
    c. **Claim check** — every code comment and commit-message line that states a cause or a source
       ("X is created by Y", "Z never runs here") cites a line read in this session. Otherwise fix it
       or delete it.
