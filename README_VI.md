@@ -18,6 +18,7 @@ Thay vì viết system prompt ngày càng dài để rồi model dần quên, b�
 Yêu cầu AI code cả tính năng trong một phiên chat dễ dẫn đến bịa API và tạo diff khổng lồ.
 * **`/plan-feature`** đối chiếu PRD và Figma thành một file `PLAN.md` duy nhất kèm edge cases và câu hỏi Slack sẵn sàng gửi đi trước khi viết dòng code nào.
 * **`/plan-slicing`** đóng băng interface/DTO dùng chung trong `CONTRACT.md` và chia nhỏ thành các vertical step ($\le 300$ dòng/PR). Chạy `/clear` giữa `init` $\to$ `plan` $\to$ `step` giúp context luôn sạch và tránh model bị trôi ngữ cảnh.
+* **`/design-state`** mô hình hóa luồng MVI/domain phức tạp thành Mermaid `stateDiagram-v2` + Transition & Guard Table (`IGNORE` chống double-tap, `DROP` bỏ stale callback) và kiểm chuẩn tĩnh với `validate-statechart.py` (0 token) để dev review logic trước khi agent viết code.
 
 ### 2. Bảo vệ Clean Architecture & Chặn lỗi hồi quy (Regression)
 * **`/code-domain`** tách UseCase Kotlin thuần và sealed error model ra khỏi các ViewModel phình to.
@@ -150,7 +151,7 @@ chmod +x install.sh
 
 ---
 
-## Tổng quan 11 Skills
+## Tổng quan 12 Skills
 
 Cú pháp đầy đủ, tham số và cờ lệnh được tài liệu hóa chi tiết tại [`docs/COMMANDS.md`](./docs/COMMANDS.md).
 
@@ -158,6 +159,7 @@ Cú pháp đầy đủ, tham số và cờ lệnh được tài liệu hóa chi 
 | :--- | :--- | :--- |
 | **Plan** | `/plan-feature` | Gom PRD/Figma rời rạc thành một file `PLAN.md` gọn nhẹ + câu hỏi làm rõ trên Slack. |
 | **Plan** | `/plan-slicing` | Chia epic thành `CONTRACT.md` + các vertical step ($\le 300$ dòng) qua từng session sạch. |
+| **Design** | `/design-state` | Thiết kế & kiểm chuẩn tĩnh Statechart (`stateDiagram-v2` + Transition Table qua `validate-statechart.py`). |
 | **Code** | `/code-domain` | Tách UseCase/Entity Kotlin thuần không dính phụ thuộc Android SDK. |
 | **Diagnose** | `/test-hunter` | Điều tra root cause ở chế độ chỉ đọc; xuất báo cáo chẩn đoán không sửa code. |
 | **Guard** | `/guard-blast` | Khóa allowlist các file được phép sửa và sinh ma trận regression khoanh vùng. |
@@ -174,7 +176,7 @@ Cú pháp đầy đủ, tham số và cờ lệnh được tài liệu hóa chi 
 
 | Agent | Quyền hạn | Vai trò |
 | :--- | :--- | :--- |
-| **`code-reviewer`** | Chỉ đọc (`git diff` / `read_file`) | Đánh giá `git diff` từ ngữ cảnh sạch đối chiếu PRD/`PLAN.md`/`CONTRACT.md`/Allowlist để phát hiện lệch requirement, rủi ro ảnh hưởng production và vi phạm hygiene (`APPROVE` / `REQUEST_CHANGES`; mốc ~300 dòng chỉ mang tính tham khảo). |
+| **`code-reviewer`** | Chỉ đọc (`git diff` / `read_file`) | Review **tổng thể trước, chi tiết sau (2-Pass Holistic-First)** từ ngữ cảnh sạch: dựng bản đồ luồng & săn mảnh còn thiếu (kèm đối chiếu Statechart 1-1) rồi mới soi sâu từng dòng cho blast radius và hygiene (`APPROVE` / `REQUEST_CHANGES`; mốc ~300 dòng chỉ tham khảo). |
 | **`qc-tester`** | Chỉ ghi test (`qc-checklist.md` + `.maestro/**`) | Thiết kế QC Test Plan độc lập từ tài liệu (black-box), viết & đóng băng flow Maestro E2E, chạy kiểm chứng qua `suite-runner.py --install` và trả về QC Report mà không sửa production code. |
 
 Hai agent này có thể gọi trực tiếp hoặc chạy song song tự động ở Phase 3 của `/flow-task`, `/flow-bug` và Phase C của `/plan-slicing step`.

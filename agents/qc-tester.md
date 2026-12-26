@@ -42,7 +42,8 @@ Read the requirement document (`PLAN.md`, `flow-task.md`, `flow-bug.md`, or PRD)
   2. **Negative & Validation** (invalid input, disabled CTA, empty/missing state)
   3. **Error & Resiliency** (offline/timeout/error banner/retry where testable)
   4. **Lifecycle & Persistence** (back/reopen, rotate, process kill where applicable)
-  5. **Regression** (adjacent/downstream flows listed in `regression-plan.md` or `PLAN.md`)
+  5. **Statechart Transitions** (when `CONTRACT.md §3`, `flow-task.md`, or `flow-bug.md` defines a Statechart, cover user-visible `Error`/`Retry`/`Cancel` loops and double-tap `IGNORE` guards)
+  6. **Regression** (adjacent/downstream flows listed in `regression-plan.md` or `PLAN.md`)
 - Classify each test case's preconditions (UI state, seeded QA account/data, persisted state). If required QA data/role is missing on device and cannot be safely set up, mark it `BLOCKED` with `# Account Requirement:` instead of fabricating backend state.
 
 ### Step 2 — Discover Existing Flows & Helpers

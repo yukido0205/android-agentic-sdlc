@@ -78,6 +78,7 @@ recorded phase. Never redo a passed gate.
       server/session → token refresh, offline.
    d. **Timing** — the fix depends on order, threads, delays, callbacks or lifecycle timing. List the
       interleavings it must survive; each one becomes a device or unit line.
+   e. **Statechart Delta (when `c` or `d` fires on Full track)** — invoke `design-state` Mode 2 (`--delta`) to render `### Before (Buggy)` (auto-ignored by validator) vs `### After (Fixed)` `stateDiagram-v2` + Transition Table in `plans/<TICKET>/flow-bug.md` (highlighting missing `IGNORE`/`DROP` or broken exits) and validate with `python3 skills/design-state/scripts/validate-statechart.py plans/<TICKET>/flow-bug.md`.
    Then list only the questions the code and PRD cannot answer. Check the PRD and the
    other platform's fix if the user mentions one.
 
@@ -126,7 +127,7 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
    a. `ship-mr` Step 1–2 (review + gate, no MR text yet).
    b. **Independent (`code-reviewer`)** (Full track, or any fix where a fix-shape check fired) — spawn the
       **`code-reviewer`** agent (`agents/code-reviewer.md`, read-only) with only the diff (`git diff <base>...HEAD`), the ticket's expected
-      result, the Allowlist (`plans/<TICKET>/regression-plan.md`), and the **Fix-shape checks** tables. Don't give it the diagnosis or the Decision, so it
+      result, the Allowlist (`plans/<TICKET>/regression-plan.md`), the **Fix-shape checks** tables, and the **Statechart Delta** (if generated). Don't give it the diagnosis or the Decision, so it
       isn't anchored on them. Its findings go through step 3 like any other.
    c. **Claim check** — every code comment and commit-message line that states a cause or a source
       ("X is created by Y", "Z never runs here") cites a line read in this session. Otherwise fix it
