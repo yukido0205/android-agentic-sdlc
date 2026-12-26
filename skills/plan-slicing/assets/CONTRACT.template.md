@@ -34,7 +34,7 @@ interface <Repository/UseCase> {
 
 ## §3 Shared UI State / Intent / Event / Navigation keys
 
-> Android MVI, `handleIntent` style — see the repo's workflow §1a. One data-class state;
+> Android MVI, `handleIntent` style (adapt to match the repo's existing architecture). One data-class state;
 > finite parts are sealed/enum fields; one-time output is `Event` via `SharedFlow`.
 
 ```kotlin

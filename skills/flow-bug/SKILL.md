@@ -1,7 +1,7 @@
 ---
 name: flow-bug
 description: One-command bug workflow for a single Jira bug — Understand → Fix → Prove → Ship (→ Feedback), with the user speaking only at 3 gates. Checks fire on the shape of the fix, and every run ends with a retro that feeds gotcha candidates back into the skills. Chains existing skills (test-hunter, guard-blast, test-author, test-runner, ship-mr) under the always-on code-hygiene rule and loops review → fix → device check on its own. Resumable from plans/<TICKET>/flow-bug.md.
-when_to_use: Invoke explicitly with /flow-bug <TICKET> (or "/flow-bug resume <TICKET>"). Personal skill, not the team's /bug-fixing. Do NOT auto-trigger.
+when_to_use: Invoke explicitly with /flow-bug <TICKET> (or "/flow-bug resume <TICKET>"). Do NOT auto-trigger.
 disable-model-invocation: true
 ---
 
@@ -89,7 +89,7 @@ Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Ra
 
 1. Branch: `bugfix/<TICKET>-<slug>` from the base the user names (default: the current release
    branch). If on a dirty tree, ask.
-2. Baseline: Run the project's debug unit test task (e.g. `./gradlew :app:testDevDebugUnitTest` or `./gradlew testDebugUnitTest` per `build.gradle`) with `--tests '*<feature>*'` → record the test classes
+2. Baseline: Run the project's debug unit test task (e.g. `./gradlew testDebugUnitTest` or `./gradlew :app:test<Flavor>DebugUnitTest` per `build.gradle`) with `--tests '*<feature>*'` → record the test classes
    that actually ran and their counts. Zero classes, or only unrelated ones (quarantine, filter
    mismatch) → say so; don't record it as a baseline.
 3. Implement the Decision following `rules/code-hygiene.md` ("Why"-only comments, verified claims).
@@ -164,7 +164,7 @@ follow the e2e skill's data rule. Resume the loop with the answers.
 
 ### 🚦 Gate 3 — hand-off
 
-Print the push command (with `-o merge_request.create` and target) and the MR text. The user pushes.
+Print the push command (`git push -u origin <branch>`, plus GitHub `gh pr create` or GitLab `-o merge_request.create` as applicable) and the MR/PR text. The user pushes.
 
 ## Phase 5 — Review feedback (after Gate 3)
 

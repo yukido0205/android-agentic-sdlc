@@ -26,7 +26,7 @@ allowed-tools:
   - Bash(./gradlew assembleDebug *)
   - Bash(./gradlew assemble*Debug *)
   - Bash(./gradlew :app:assemble*Debug *)
-  - Bash(./gradlew :app:installDevDebug *)
+  - Bash(./gradlew :app:install*Debug *)
 ---
 
 # E2E Test Automation — PRD Behavior + Figma Look + Regression on Device
@@ -255,7 +255,7 @@ Rendered markdown (never in a code block):
 - **`killApp` doesn't kill a foreground app**: for a cold start or process death run `adb shell am force-stop <pkg>` before the flow and confirm a new pid (`Start proc` in logcat).
 - **Developer options need the Settings UI**: `settings put global always_finish_activities 1` is stored but not applied by the running system; toggle "Don't keep activities" in Developer options (Maestro on `com.android.settings`, `scrollUntilVisible ".*keep activities.*"`) and confirm `onActivityDestroyed` on Home in logcat.
 - **Two devices connected**: pass `--device` to `suite-runner.py`, `device_id` to Maestro and `ANDROID_SERIAL` to Gradle, or steps can land on different devices.
-- **Installed app newer than the branch**: `installDevDebug` fails with `INSTALL_FAILED_VERSION_DOWNGRADE` and `adb install` of the APK path is hook-blocked; add `--init-script` with a scratchpad script setting `android.installation.installOptions = ['-d','-r']` on the app project (keeps sign-in, no repo edit). A branch and its base can share a version code, so record the git SHA and install time.
+- **Installed app newer than the branch**: `installDebug` / `install<Flavor>Debug` fails with `INSTALL_FAILED_VERSION_DOWNGRADE` and `adb install` of the APK path is hook-blocked; add `--init-script` with a scratchpad script setting `android.installation.installOptions = ['-d','-r']` on the app project (keeps sign-in, no repo edit). A branch and its base can share a version code, so record the git SHA and install time.
 - **Emulator network drops**: a launch showing "No internet connection" is the emulator, not the app; check `adb shell ping` before a run and recover with `svc wifi disable && svc wifi enable`.
 - **`--open-terminal` block-waits until completion**: the runner opens/reuses the external Terminal window and blocks until the suite finishes (or the Terminal closes), then prints the final summary, failed `digest_*.md` paths, and token line directly. Do **not** poll `progress.log`; use a generous command timeout (e.g., 600s) or background execution with completion wakeup for large regression suites.
 - **Never run `adb shell uiautomator dump` while Maestro MCP is active**: Maestro holds Android's `UiAutomation` service so `uiautomator dump` always fails; use `mcp__maestro__inspect_screen` instead.

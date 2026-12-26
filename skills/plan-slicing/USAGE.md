@@ -9,7 +9,7 @@ All specifications, open questions, stories, step execution ladders, and follow-
 |---|---|
 | One story, no shared state, one developer | **Small feature** — `/plan-feature` only (writes `PLAN.md`) |
 | 2+ stories sharing data, or 2+ developers | **Epic** — `/plan-feature` → `/plan-slicing` (`PLAN.md` + `CONTRACT.md`) |
-| Rewriting an existing screen's architecture | `/refactor-legacy` |
+| Extracting tangled business logic into Clean Architecture | `/code-domain` |
 
 ---
 
@@ -19,7 +19,7 @@ All specifications, open questions, stories, step execution ladders, and follow-
 
 ```
 /plan-feature <TICKET_OR_EPIC>
-PRD: ~/Documents/specs/<path>.md
+PRD: docs/prds/<path>.md
 Figma: <url or node id>
 API: <path or link>
 Replaces: <screen being replaced, if any>

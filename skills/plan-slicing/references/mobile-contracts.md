@@ -55,9 +55,9 @@ class FakeCartRepository : CartRepository {
 
 The mock returns fixtures ONLY. It must not re-implement Slice A's real logic.
 
-## Android — mock → real swap (manual DI)
+## Android — mock → real swap (DI / factory wiring)
 
-This repo wires deps in `viewModelFactory` (no DI framework). The swap is one
+With manual DI via `viewModelFactory` (or inside a Hilt/Koin module), the swap is one
 line at the wiring point:
 
 ```kotlin

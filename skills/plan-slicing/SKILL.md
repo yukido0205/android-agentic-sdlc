@@ -67,7 +67,7 @@ Check `plans/<EPIC>/PLAN.md`. Confirm gates passed: every `question-<NN>` in `§
 
 ### Step 1 — Version the Technical Contract (`init`)
 
-Extract the SMALLEST shared surface every story touches: domain models, Repository/UseCase signatures, UI state/events, navigation keys. Encode rules in types (sealed/enum fields). Android UI state follows MVI `handleIntent` (repo workflow §1a).
+Extract the SMALLEST shared surface every story touches: domain models, Repository/UseCase signatures, UI state/events, navigation keys. Encode rules in types (sealed/enum fields). Android UI state follows the repo's existing MVI/MVVM pattern (e.g., MVI `handleIntent`).
 Write `plans/<EPIC>/CONTRACT.md` from `assets/CONTRACT.template.md`. Kotlin patterns → `references/mobile-contracts.md`.
 
 ### Step 2a — List the slices (`init`)
