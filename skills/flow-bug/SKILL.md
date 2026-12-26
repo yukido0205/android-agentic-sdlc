@@ -23,6 +23,7 @@ Phase: 1|2|3|4|5   Gate passed: 0|1|2|3   Track: fast|full   Branch: <name>   Ba
 ## Root cause      ← phase 1, ≤6 bullets
 ## Decision        ← gate 1, the user's words + any PM ruling id
 ## Fix-shape checks ← phase 1 step 6 (b–d): the checks that fired and their tables
+## Statechart delta ← phase 1 step 6e (when check c or d fires on Full track): Before -> After statechart, else `Statechart: SKIPPED (<reason>)`
 ## Risks           ← phase 1, top 5 only
 ## Regression plan ← path to regression-plan.md
 ## Acceptance      ← device lines, one "- " bullet each (the e2e skill reads them as AC-n):
@@ -84,7 +85,7 @@ recorded phase. Never redo a passed gate.
 
 ### 🚦 Gate 1 — direction
 
-Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Radius (Allowlist + Downstream consumers)**, **Regression Matrix** (adjacent flows to be verified), the fix-shape checks that fired (with their tables), top risks, and open questions. One `AskUserQuestion` with the questions plus "approach to take" (and any extra downstream scenarios the user wants tested). The user adds context (other platform, PM ruling). Record it under **Decision**. Stop here until answered.
+Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Radius (Allowlist + Downstream consumers)**, **Regression Matrix** (adjacent flows to be verified), the fix-shape checks that fired (with their tables), **Statechart Delta** (if generated), top risks, and open questions. One `AskUserQuestion` with the questions plus "approach to take" (and any extra downstream scenarios the user wants tested). The user adds context (other platform, PM ruling). Record it under **Decision**. Stop here until answered.
 
 ## Phase 2 — Fix
 
@@ -99,7 +100,7 @@ Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Ra
    - new public API that only tests call;
    - flatten deep nesting with guard clauses and strip dead code on the changed files.
 5. **Scope check**: `git diff --name-only` against `guard-blast`'s Direct Impact Allowlist (from `plans/<TICKET>/regression-plan.md`). Any extra file not in the allowlist is either explicitly justified in one line in the state file or reverted. No cleanup-while-here.
-6. Unit tests for the new behaviour; run the feature tests + the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). A failing test →
+6. **Layer-by-Layer unit tests** for the new behaviour (cover every touched logic-bearing layer — Domain/UseCase, ViewModel/State, Data/Repo — skipping pure pass-through DI/wiring); run the feature tests + the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). A failing test →
    fix it, never skip it. **Build or compile failure → fix once; if it fails again, stop and show the
    error.** No retry loop.
    A test may be waived only with a named cause, from a full stack trace (or a thread dump if it
@@ -112,7 +113,7 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
 
 1. Device (**`qc-tester` Subagent** when not inside a `flow-queue` worker; inline fallback otherwise — may run in parallel with `code-reviewer` in step 2b once the APK is built):
    a. Add the regression plan's lines to **Acceptance** (once) in `plans/<TICKET>/flow-bug.md`.
-   b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **`qc-tester`** (`agents/qc-tester.md`; pass only ticket ID, Acceptance bullets, `plans/<TICKET>/regression-plan.md`, `.maestro/<TICKET>/`, and `--install`; strict write scope `plans/<TICKET>/qc-checklist.md` + `.maestro/**` only — never edit app source code; returns a ≤15-line QC Report + `debug/digest_*.md` / `issues/NN-*.md` paths):
+   b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **`qc-tester`** (`agents/qc-tester.md`; pass only ticket ID, Acceptance bullets, `plans/<TICKET>/regression-plan.md`, `.maestro/<TICKET>/`, and `--install`; strict write scope `plans/<TICKET>/qc-checklist.md` + `.maestro/**` only — never edit app source code; returns a ≤20-line QC Report + `debug/digest_*.md` / `issues/NN-*.md` paths):
       - **New regression ACs without frozen flows:** prove live via `test-author` (Maestro MCP → freeze standalone `.yaml` + `validate-flow.py`; never `adb shell uiautomator dump`).
       - **Existing flows & regression:** run `python3 skills/test-runner/scripts/suite-runner.py plans/<TICKET>/flow-bug.md -m regression --install` (block-waits for Terminal completion — never poll `progress.log`; on failure read `debug/digest_<ac>_<ts>.md` in 1 call and fix up to 2 selector/overlay issues before returning genuine app failures to the main agent).
    c. AC-1 (the repro) must now pass; all regression flows must also pass. If `qc-tester` returns `PASS_WITH_GAPS` (e.g., a race condition or HTTP fault classified as `Unit-Test-Delegated` after Tier 1–2), verify the delegated scenario is covered by a passing unit test with negative control and surface the explicit gap at Gate 2.
@@ -143,9 +144,7 @@ Fast track: one round only, unless the review finds a 🔴.
 
 ### 🚦 Gate 2 — approvals
 
-Ask once, together: findings carried for a decision, and any outward action still needed (real
-API mutations, external side effects, uninstalling a build). Device lines that need data the account lacks
-follow the e2e skill's data rule. Resume the loop with the answers.
+Present together: `code-reviewer` Verdict, `Flow & Completeness Map` & `Layer-by-Layer Test Gate`, unit test results (plus any waiver), `qc-tester` QC Report (`PASS` / `PASS_WITH_GAPS` with explicit `Coverage Gaps` if any, `plans/<TICKET>/qc-checklist.md` + negative control), findings carried for a decision, and any outward action still needed (real API mutations, external side effects, uninstalling a build). Device lines that need data the account lacks follow the e2e skill's data rule. Resume the loop with the answers.
 
 ## Phase 4 — Ship
 

@@ -79,12 +79,16 @@ alone must not show success it cannot prove.
 - If the plans folder is gitignored, **code comments must not cite it** — state
   the reason itself.
 
-## Tests per step
+## Tests per step (Layer-by-Layer Unit Test Coverage Gate)
 
-- **At most one test file per step**, at the highest layer of the slice
-  (ViewModel / use case, or the screen) so it verifies Acceptance directly.
-- **Do not test**: DTOs, data models, entities, enums; repository wrappers that
-  only pass through to API/DB; plain field-copy mappers.
+- **Cover every touched layer with non-trivial logic** (Domain/UseCase business
+  rules & `UNKNOWN` fallbacks, ViewModel state/concurrency transitions,
+  Data/Repository error mapping & caching, UI formatters/helpers) so each
+  layer's invariants are verified directly — including error, guard, and edge
+  paths, not just the happy path.
+- **Do not test (exempt)**: DTOs, data models, entities, enums; pure DI
+  modules/wiring; repository wrappers that only pass through to API/DB with no
+  branching; plain field-copy mappers.
 - **Do test** a mapper that encodes a rule — unknown → safe state, enum
   fallbacks, derived states. That mapper is where a slice's behaviour switches on.
 - Inline mock data over ~15 lines goes into a shared fixture.
@@ -102,7 +106,7 @@ TODO → IN PROGRESS → REVIEWING (MR open) → DONE (merged)
 - **Before `REVIEWING`, route every "Not this step's" line** to a `PLAN.md §5 (Follow-ups & Phase 2)` row
   or a named step in the owning slice. A note left in a finished step file is
   never read again.
-- **Code done + tests green + MR open** → slice file: tick the step's Acceptance, its header
+- **Code done + tests green + MR open** → `PLAN.md §4`: tick the step's Acceptance, its header
   `REVIEWING`; dashboard: `REVIEWING` + MR link. **Do not tick the dashboard.**
 - **Merged** → dashboard: tick, `DONE`, commit hash.
 - **Blocked** (no API, no design) → dashboard: `BLOCKED` + reason + who

@@ -110,6 +110,7 @@ def _normalize_node(attrs: Dict[str, Any]) -> Dict[str, Any]:
         or attrs.get("contentDesc")
         or attrs.get("accessibilityText")
         or attrs.get("hintText")
+        or attrs.get("value")
         or ""
     )
     bounds_raw = attrs.get("bounds") or ""
@@ -205,7 +206,7 @@ def _collect_json_nodes(obj: Any, out_kept: List[Dict[str, Any]]) -> int:
     # Also merge top-level attributes (some Maestro formats flatten fields directly on the node)
     for key in (
         "resource-id", "resourceId", "id", "testTag",
-        "text", "content-desc", "contentDesc", "accessibilityText", "hintText",
+        "text", "content-desc", "contentDesc", "accessibilityText", "hintText", "value",
         "clickable", "scrollable", "checked", "selected", "focused", "enabled", "bounds",
     ):
         if key in obj and key not in attrs_dict:
