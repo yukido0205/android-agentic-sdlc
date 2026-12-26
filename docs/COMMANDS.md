@@ -279,16 +279,16 @@ android-agentic-sdlc/
 ├── rules/
 │   └── code-hygiene.md           # Always-on rule: Lean SOLID + Why-only Docs + YAGNI Simplify
 ├── skills/
-│   ├── plan-feature/
-│   ├── plan-slicing/
-│   ├── code-domain/
-│   ├── test-hunter/
-│   ├── guard-blast/
-│   ├── test-author/
-│   ├── test-runner/
-│   ├── flow-bug/
-│   ├── flow-task/
-│   ├── flow-queue/
-│   └── ship-mr/
+│   ├── plan-feature/             # Reconcile PRD/Figma into lean PLAN.md + Slack questions
+│   ├── plan-slicing/             # 3-tier JIT contract (CONTRACT.md) & vertical step slicing
+│   ├── code-domain/              # Extract pure Kotlin Clean Architecture domain layer
+│   ├── test-hunter/              # Read-only root-cause defect investigator
+│   ├── guard-blast/              # Lock editable file allowlist & 3-tier regression matrix
+│   ├── test-author/              # Prove ACs live via Maestro MCP & freeze validated YAMLs
+│   ├── test-runner/              # Run frozen Maestro suites in external terminal with device lock
+│   ├── flow-bug/                 # End-to-end bug fix orchestrator with 3 approval gates
+│   ├── flow-task/                # Standalone sprint task orchestrator with 3 approval gates
+│   ├── flow-queue/               # Multi-ticket parallel orchestrator in isolated git worktrees
+│   └── ship-mr/                  # Audit git diff against test logs & draft commit/MR description
 └── tests/                        # Python unit tests for guards, wrappers & test-runner
 ```
