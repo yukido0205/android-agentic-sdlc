@@ -68,7 +68,8 @@ Check `plans/<EPIC>/PLAN.md`. Confirm gates passed: every `question-<NN>` in `§
 ### Step 1 — Version the Technical Contract (`init`)
 
 Extract the SMALLEST shared surface every story touches: domain models, Repository/UseCase signatures, UI state/events, navigation keys. Encode rules in types (sealed/enum fields). Android UI state follows the repo's existing MVI/MVVM pattern (e.g., MVI `handleIntent`).
-Write `plans/<EPIC>/CONTRACT.md` from `assets/CONTRACT.template.md`. Kotlin patterns → `references/mobile-contracts.md`.
+Write `plans/<EPIC>/CONTRACT.md` from `assets/CONTRACT.template.md` (Kotlin patterns → `references/mobile-contracts.md`).
+- For non-trivial shared state/concurrency (per `design-state` Skip Rule), invoke `/design-state` to populate the Mermaid `stateDiagram-v2` + Transition & Guard Table + Lifecycle Recovery in `CONTRACT.md §3`, then run `python3 skills/design-state/scripts/validate-statechart.py plans/<EPIC>/CONTRACT.md` before freezing (otherwise mark `Statechart: SKIPPED (<reason>)`).
 
 ### Step 2a — List the slices (`init`)
 
@@ -104,6 +105,7 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
    - Record `<step-id>`'s concise `Files`, `Decisions`, and `Tasks` inside `<slice-id>`'s `<details>` block in `PLAN.md §4`, and mark its table row `IN PROGRESS`.
 2. **Phase B — Scoped Implementation & Build Verification:**
    - Scope isolation: code **only** current step `<step-id>`. Reuse existing widgets/utils first.
+   - **Statechart Alignment:** If `CONTRACT.md §3` defines a Statechart, implement `handleIntent` 1-to-1 against its Transition & Guard Table (explicitly coding `IGNORE` / `DROP` branches) and cover every `Error`/`Guard=false`/`IGNORE`/`DROP` row with a unit test.
    - **Code Hygiene Guardrails (`rules/code-hygiene.md`):**
      - *Pre-Code (Lean SOLID):* Do not introduce any new interface, wrapper, or abstraction layer not already frozen in `CONTRACT.md` unless it has 2+ implementations.
      - *During-Code (Why-Only Docs):* Document only non-obvious intent, invariants, and workarounds.
@@ -114,7 +116,7 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
    - Deferred work / discovered debt goes directly into `PLAN.md §5 Follow-ups & Phase 2`.
    - **Build, Unit Tests & Lint:** Run feature unit tests, project linter (`ktlintCheck` / `spotlessCheck` / `detekt`), and decoupled compile (`./gradlew assembleDebug`, or `python3 scripts/gradle-build.py assembleDebug` inside `.worktrees/`). Fix compile/test failures once; if they fail again, stop and report.
 3. **Phase C — Independent Review, Step + Slice Regression QA, Gate & Ship (loops max 3 rounds):**
-   - **Independent Code Review (`code-reviewer`):** Spawn the read-only **`code-reviewer`** agent (`agents/code-reviewer.md`) with `plans/<EPIC>/CONTRACT.md`, `<step-id>`'s row & `<details>` in `PLAN.md §4`, and `git diff <base>...HEAD` (never the Coder's reasoning). Audits requirement/contract alignment, production blast radius, and `rules/code-hygiene.md` (the ~300-line MR size target is advisory, never a blocker).
+   - **Independent Code Review (`code-reviewer`):** Spawn the read-only **`code-reviewer`** agent (`agents/code-reviewer.md`) with `plans/<EPIC>/CONTRACT.md` (including `§3` Statechart if present), `<step-id>`'s row & `<details>` in `PLAN.md §4`, and `git diff <base>...HEAD` (never the Coder's reasoning). Runs a 2-pass Holistic-First audit (Flow & Completeness Map + Statechart-to-Code check first, then targeted line drill-down for blast radius and `rules/code-hygiene.md`; the ~300-line MR size target is advisory, never a blocker).
    - **Independent QC & Slice Regression (`qc-tester`):** For steps with observable UI/device ACs (`step-02`+, may run **in parallel** with `code-reviewer` after build), spawn **`qc-tester`** (`agents/qc-tester.md`) with `<step-id>`'s Key Acceptance lines from `PLAN.md §4` and `.maestro/<EPIC>/<slice-id>/`:
      - *Current step proof:* Writes/updates `plans/<EPIC>/qc-checklist.md`, proves new ACs live via `test-author`, and freezes validated flows under `.maestro/<EPIC>/<slice-id>/`.
      - *Slice regression:* When prior steps in `<slice-id>` already have frozen flows (`step-03`+), runs `python3 skills/test-runner/scripts/suite-runner.py .maestro/<EPIC>/<slice-id>/ -m regression --install` so the new step never breaks earlier steps in the slice.
