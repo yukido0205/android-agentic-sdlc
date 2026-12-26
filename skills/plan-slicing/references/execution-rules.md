@@ -67,7 +67,7 @@ alone must not show success it cannot prove.
 - **A wrong value on screen is fixed where the value is made, not where QA saw
   it.** Before writing the fix, grep every reader of that field (formatter,
   mapper, card, detail, form, email) and list them in the MR description; fix
-  each one or route it to `TICKETS.md`. Fixing one reader of a shared value is
+  each one or route it to `PLAN.md §5 (Follow-ups & Phase 2)`. Fixing one reader of a shared value is
   how a resolved bug returns from the next entry point.
 - **One bug, one MR.** Put tickets in one MR only when they share a root cause or
   the same lines, and the 300-line limit still applies. A bundle of unrelated
@@ -99,7 +99,7 @@ TODO → IN PROGRESS → REVIEWING (MR open) → DONE (merged)
                       BLOCKED  →  dependent steps: ON HOLD
 ```
 
-- **Before `REVIEWING`, route every "Not this step's" line** to a `TICKETS.md` row
+- **Before `REVIEWING`, route every "Not this step's" line** to a `PLAN.md §5 (Follow-ups & Phase 2)` row
   or a named step in the owning slice. A note left in a finished step file is
   never read again.
 - **Code done + tests green + MR open** → slice file: tick the step's Acceptance, its header
