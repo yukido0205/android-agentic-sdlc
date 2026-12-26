@@ -228,37 +228,67 @@ If you prefer manual setup instead of `./install.sh`, place or symlink files as 
 | Target Platform | Workspace Path (Per-Project) | Global Path (Machine-Wide) |
 | :--- | :--- | :--- |
 | **Antigravity & Gemini CLI** | `<android-repo>/.agents/skills/*`<br>`<android-repo>/.agents/rules/code-hygiene.md`<br>`<android-repo>/.agents/hooks.json`<br>`<android-repo>/.agents/hooks/scripts/pre-tool-guard.py` | `~/.gemini/config/skills/*`<br>`~/.gemini/config/rules/code-hygiene.md`<br>`~/.gemini/config/hooks.json`<br>`~/.gemini/config/hooks/scripts/pre-tool-guard.py` |
-| **Claude Code** | `<android-repo>/.claude/skills/*`<br>`<android-repo>/.claude/rules/code-hygiene.md`<br>`<android-repo>/.claude/hooks/scripts/pre-tool-guard.py` | `~/.claude/skills/*`<br>`~/.claude/rules/code-hygiene.md`<br>`~/.claude/hooks/scripts/pre-tool-guard.py` |
+| **Claude Code** | `<android-repo>/.claude/skills/*`<br>`<android-repo>/.claude/agents/*`<br>`<android-repo>/.claude/rules/code-hygiene.md`<br>`<android-repo>/.claude/hooks/scripts/pre-tool-guard.py` | `~/.claude/skills/*`<br>`~/.claude/agents/*`<br>`~/.claude/rules/code-hygiene.md`<br>`~/.claude/hooks/scripts/pre-tool-guard.py` |
+
+### Enabling `PreToolUse` Guard in Claude Code (`.claude/settings.json`)
+
+Antigravity and Gemini CLI automatically load `hooks.json` installed by `./install.sh`. For **Claude Code**, add the following `PreToolUse` entry to `<android-repo>/.claude/settings.json` (or `~/.claude/settings.json` for global installs) to activate `pre-tool-guard.py`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import os,runpy; p=next((x for x in [\".claude/hooks/scripts/pre-tool-guard.py\",os.path.expanduser(\"~/.claude/hooks/scripts/pre-tool-guard.py\")] if os.path.exists(x)), None); p and runpy.run_path(p, run_name=\"__main__\")'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
 
 ### Repository Structure
 
 ```text
 android-agentic-sdlc/
+├── LICENSE                       # MIT License
 ├── README.md                     # Overview, workflows & quick start (English)
 ├── README_VI.md                  # Overview, workflows & quick start (Vietnamese)
 ├── docs/
 │   └── COMMANDS.md               # Full command reference, flags & manual setup
 ├── install.sh                    # 1-click installer for Antigravity, Gemini CLI & Claude Code
+├── agents/
+│   ├── code-reviewer.md          # Independent read-only code reviewer subagent
+│   └── qc-tester.md              # Independent black-box Maestro QC tester subagent
 ├── scripts/
 │   ├── gradle-build.py           # OS-flock Gradle build semaphore wrapper
 │   ├── init-worktree.sh          # Native Android Worktree initializer (<0.2s)
-│   └── init_worktree.py          # Cross-platform Python worktree initializer
+│   ├── init_worktree.py          # Cross-platform Python worktree initializer
+│   ├── maestro-mcp-wrapper.py    # Layout-only node filter proxy for Maestro MCP
+│   └── render_claude_agent.py    # Renders Antigravity subagents for Claude Code
 ├── hooks/
-│   ├── hooks.json                # PreToolUse lifecycle hook configuration
+│   ├── hooks.json                # PreToolUse lifecycle hook configuration (Antigravity / Gemini CLI)
 │   └── scripts/
 │       └── pre-tool-guard.py     # <20ms mechanical guard
 ├── rules/
 │   └── code-hygiene.md           # Always-on rule: Lean SOLID + Why-only Docs + YAGNI Simplify
-└── skills/
-    ├── plan-feature/
-    ├── plan-slicing/
-    ├── code-domain/
-    ├── test-hunter/
-    ├── guard-blast/
-    ├── test-author/
-    ├── test-runner/
-    ├── flow-bug/
-    ├── flow-task/
-    ├── flow-queue/
-    └── ship-mr/
+├── skills/
+│   ├── plan-feature/
+│   ├── plan-slicing/
+│   ├── code-domain/
+│   ├── test-hunter/
+│   ├── guard-blast/
+│   ├── test-author/
+│   ├── test-runner/
+│   ├── flow-bug/
+│   ├── flow-task/
+│   ├── flow-queue/
+│   └── ship-mr/
+└── tests/                        # Python unit tests for guards, wrappers & test-runner
 ```
