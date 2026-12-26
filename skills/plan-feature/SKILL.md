@@ -82,9 +82,11 @@ Consolidate user stories and edge cases into the dense `PLAN.md §3` table (1 ro
 
 ## Step 4 — Build (single-story features only)
 
-Cut the story into 3–5 steps as a compact table (`Step | Scope | Key Acceptance | Status | MR / Commit`) + collapsible `<details>` Technical Decisions block directly under `PLAN.md §4`.
-**One step = one MR = one fresh session (`/clear`)**, 150–250 changed lines (hard limit 300), ~3–5 files (resources excluded).
-**Step Order:** no-UI logic → walking skeleton (unreachable) → happy path → errors → polish. Every merged step falls back to the safe state. When a step is `DONE`, compact its tasks inside `<details>` into 1–3 lines of permanent **Technical Decisions**.
+- **1-step standalone task:** Hand off directly to `/flow-task <TICKET>` (manages its own status in `plans/<TICKET>/flow-task.md` with full `code-reviewer` + `qc-tester` + 3 human gates).
+- **Multi-step single story (3–5 steps):** Cut the story into a compact table (`Step | Scope | Key Acceptance | Status | MR / Commit`) + collapsible `<details>` Technical Decisions block directly under `PLAN.md §4`.
+  - **One step = one MR = one fresh session (`/clear`)**, 150–250 changed lines (hard limit 300), ~3–5 files (resources excluded).
+  - **Step Order:** no-UI logic → walking skeleton (unreachable) → happy path → errors → polish. Every merged step falls back to the safe state.
+  - **Execution & Verification per step:** Follow the same build + verification loop as `plan-slicing step` (unit test + lint + build → `code-reviewer` + `qc-tester` with feature regression across prior steps → human approval → `/ship-mr`). When a step is `DONE`, compact its tasks inside `<details>` into 1–3 lines of permanent **Technical Decisions**.
 > 🛑 **Session Boundary:** Do NOT implement all 3–5 steps in the planning session. Persist the step ladder in `PLAN.md §4`, then instruct the developer to open a **fresh session (`/clear`)** per step so each step scans and plans its own file-level details without context bloat.
 
 ---

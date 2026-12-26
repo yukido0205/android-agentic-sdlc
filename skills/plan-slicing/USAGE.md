@@ -56,13 +56,13 @@ Replaces: <screen being replaced, if any>
 /plan-slicing step slice-01 step-01
 ```
 
-- **1 Step = 1 Fresh Session = 1 MR:**
+- **1 Step = 1 Fresh Session = 1 MR (same execution loop as `/flow-task`, tracked in Slice `PLAN.md §4`):**
   - **JIT Micro-Plan:** Scans the codebase only for `step-01`, identifies the exact 3–5 files to touch, and records `Files`, `Decisions`, and `Tasks` inside `slice-01`'s `<details>` block in `PLAN.md §4`.
-  - **Scope isolation:** Touch only layers for `step-01` under `rules/code-hygiene.md`.
+  - **Scope isolation & Build:** Touch only layers for `step-01` under `rules/code-hygiene.md`; run unit tests, linter, and `assembleDebug` (`gradle-build.py` in worktrees).
   - **Mergeable discipline:** `step-02` (walking skeleton) merges behind a feature flag or unreachable router.
-  - **Tests & Budget check:** At most one test file per step; `git diff --stat <target> -- . ':!*/res/*'` (≤ 300 lines).
+  - **Independent Review & Slice Regression:** Runs `code-reviewer` + `qc-tester` in parallel (proves current step ACs under `.maestro/<EPIC>/<slice-id>/` and runs **slice regression** across prior frozen steps on `step-03`+, with max 3 auto-fix rounds before human Gate approval).
   - **Compaction on `DONE`:** Once merged, drop checked-off boilerplate tasks and compact `step-01` inside `<details>` into 1–3 lines of permanent **Technical Decisions** (files, classes, flags, DI seams).
-  - **Repeat:** Commit/ship MR via `/ship-mr`, then **run `/clear`** before starting `step-02` in a new session.
+  - **Repeat:** Commit/ship MR via `/ship-mr`, then **run `/clear`** before starting `step-02` in a new session. When swapping mock → real at the DI seam, run `suite-runner.py .maestro/<EPIC>/ -m regression --install` to verify the real end-to-end journey.
 
 ### 5. Keep Status Updated
 

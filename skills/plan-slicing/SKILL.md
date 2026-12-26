@@ -93,25 +93,34 @@ Run in a **fresh session** for **one requested slice only** (never all slices at
 
 ### Step 3 — Plan detail & build ONE step per fresh session (`step <slice-id> <step-id>`)
 
+Each step follows the **same execution loop as `/flow-task`** (JIT Plan → Scoped Build → Independent Review & Device QA → Human Gate → Ship), with **2 key differences**:
+1. **Status lives in the Slice (`PLAN.md §4`)**, not in a separate `flow-task.md`.
+2. **Testing includes Slice Regression** over all previously completed steps in `<slice-id>`, not just the current step in isolation.
+
 Run in a **dedicated fresh session** for a single step (`<step-id>`):
 1. **Phase A — Just-In-Time (JIT) Step Micro-Plan:**
    - Read `CONTRACT.md`, `<step-id>`'s row in `PLAN.md §4`, and all prior steps' **Technical Decisions** inside `<slice-id>`'s `<details>` block (anti-hallucination anchor).
    - Scan the actual codebase *only* for the files relevant to `<step-id>`.
    - Record `<step-id>`'s concise `Files`, `Decisions`, and `Tasks` inside `<slice-id>`'s `<details>` block in `PLAN.md §4`, and mark its table row `IN PROGRESS`.
-2. **Phase B — Scoped Implementation:**
+2. **Phase B — Scoped Implementation & Build Verification:**
    - Scope isolation: code **only** current step `<step-id>`. Reuse existing widgets/utils first.
    - **Code Hygiene Guardrails (`rules/code-hygiene.md`):**
      - *Pre-Code (Lean SOLID):* Do not introduce any new interface, wrapper, or abstraction layer not already frozen in `CONTRACT.md` unless it has 2+ implementations.
      - *During-Code (Why-Only Docs):* Document only non-obvious intent, invariants, and workarounds.
      - *Post-Code (YAGNI Simplify):* Once the step compiles, flatten deep nesting with guard clauses and strip debug logs/speculative flags before running tests.
-   - At most one test file at the highest layer of the slice (`handleIntent` -> state/events).
+   - At most one unit test file at the highest layer of the slice (`handleIntent` -> state/events).
    - Fallback discipline: missing backend field maps to the **safe state** (`UNKNOWN`), never optimistic.
    - Ambiguity mid-step: stop, add a `question-<NN>` to `PLAN.md §2`, do not guess.
    - Deferred work / discovered debt goes directly into `PLAN.md §5 Follow-ups & Phase 2`.
-3. **Phase C — Independent Review, QC Verify, Ship, Compact & `/clear`:**
-   - **Independent Code Review (`code-reviewer`):** After Phase B compiles and unit tests pass, spawn the read-only **`code-reviewer`** agent (`agents/code-reviewer.md`) with `plans/<EPIC>/CONTRACT.md`, `<step-id>`'s row & `<details>` in `PLAN.md §4`, and `git diff <base>...HEAD` (never the Coder's reasoning). Audits requirement/contract alignment, production blast radius, and `rules/code-hygiene.md` (the ~300-line MR size target is advisory, never a blocker). Resolve all 🔴 Blockers before shipping.
-   - **Independent QC Verification (`qc-tester`):** For steps with observable UI/device ACs (`step-02`+, may run **in parallel** with `code-reviewer` after build), spawn **`qc-tester`** (`agents/qc-tester.md`) with `<step-id>`'s Key Acceptance lines from `PLAN.md §4` and `.maestro/<EPIC>/` path. It writes/updates `plans/<EPIC>/qc-checklist.md`, proves & freezes flows via `test-author` or runs `suite-runner.py -m step --install`, and returns a QC Report (never edits production code). *(For pure no-UI `step-01`, unit tests suffice; note device QC skipped in MR.)*
-   - Run `ship-mr` Steps 1–3 with `code-reviewer` + `qc-tester` evidence to generate the commit/MR description.
+   - **Build, Unit Tests & Lint:** Run feature unit tests, project linter (`ktlintCheck` / `spotlessCheck` / `detekt`), and decoupled compile (`./gradlew assembleDebug`, or `python3 scripts/gradle-build.py assembleDebug` inside `.worktrees/`). Fix compile/test failures once; if they fail again, stop and report.
+3. **Phase C — Independent Review, Step + Slice Regression QA, Gate & Ship (loops max 3 rounds):**
+   - **Independent Code Review (`code-reviewer`):** Spawn the read-only **`code-reviewer`** agent (`agents/code-reviewer.md`) with `plans/<EPIC>/CONTRACT.md`, `<step-id>`'s row & `<details>` in `PLAN.md §4`, and `git diff <base>...HEAD` (never the Coder's reasoning). Audits requirement/contract alignment, production blast radius, and `rules/code-hygiene.md` (the ~300-line MR size target is advisory, never a blocker).
+   - **Independent QC & Slice Regression (`qc-tester`):** For steps with observable UI/device ACs (`step-02`+, may run **in parallel** with `code-reviewer` after build), spawn **`qc-tester`** (`agents/qc-tester.md`) with `<step-id>`'s Key Acceptance lines from `PLAN.md §4` and `.maestro/<EPIC>/<slice-id>/`:
+     - *Current step proof:* Writes/updates `plans/<EPIC>/qc-checklist.md`, proves new ACs live via `test-author`, and freezes validated flows under `.maestro/<EPIC>/<slice-id>/`.
+     - *Slice regression:* When prior steps in `<slice-id>` already have frozen flows (`step-03`+), runs `python3 skills/test-runner/scripts/suite-runner.py .maestro/<EPIC>/<slice-id>/ -m regression --install` so the new step never breaks earlier steps in the slice.
+     - *(For pure no-UI `step-01`, unit tests suffice; note device QC skipped in MR.)*
+   - **Auto-Fix Loop:** Resolve all 🔴 Blockers from `code-reviewer` and genuine failures from `qc-tester`, re-run unit tests + failed checks (max 3 rounds).
+   - **Human Gate & Ship:** Present `code-reviewer` verdict, diff size, unit test results, and `qc-tester` report (current step + slice regression). Once approved, run `ship-mr` Steps 1–3 to generate the commit/MR description.
    - Update `<step-id>`'s row in `PLAN.md §4` (`REVIEWING` with MR link, or `DONE` with verified commit hash).
    - **Step Compaction (Anti-Bloat + Anti-Hallucination):** When `<step-id>` is `DONE`, drop its checked-off boilerplate `Tasks` list inside `<details>` and compact it into **1–3 lines of permanent Technical Decisions** (exact file paths, class/flag names, DI seams, and invariants) so later steps and cross-slice deltas stay grounded without bloating `PLAN.md`.
    - 🛑 **Session Boundary (`step` complete):** Instruct the developer:
@@ -119,7 +128,7 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
 
 ### Step 4 — Integrate and track (`update`, `progress`)
 
-- When real dependency lands: swap mock → real at the single DI point.
+- **Mock → Real Integration Verification:** When real dependencies land, swap mock → real at the single DI point, then run `qc-tester` / `suite-runner.py .maestro/<EPIC>/ -m regression --install` across the affected slices to prove the end-to-end real-data journey before marking the slice/epic `DONE`.
 - Status lifecycle: `TODO` → `IN PROGRESS` → `REVIEWING` (MR open) → `DONE` (merged).
 - Mark `DONE` in the `PLAN.md §4` table only on merge (with commit hash verified from git tree), and compact that step's `<details>` entry to permanent Technical Decisions.
 - When a `question-<NN>` is answered, move it from the `Open Questions` table into the `<details><summary>Resolved Questions (N)</summary>` table in `PLAN.md §2`.
