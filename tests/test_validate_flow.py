@@ -180,6 +180,7 @@ class ValidateFlowTests(unittest.TestCase):
                     "- assertVisible:\n"
                     "    text: \"550e8400-e29b-41d4-a716-446655440000\"\n"
                     "- assertVisible: \"88472910\"\n"
+                    "- assertVisible: \"173849201938475629\"\n"
                 ),
             )
             errors, warnings = validate_flow.validate_file(flow)
@@ -188,6 +189,7 @@ class ValidateFlowTests(unittest.TestCase):
             self.assertTrue(any("hardcoded record ID '#123456'" in w for w in warnings))
             self.assertTrue(any("hardcoded UUID '550e8400-e29b-41d4-a716-446655440000'" in w for w in warnings))
             self.assertTrue(any("hardcoded numeric record ID '88472910'" in w for w in warnings))
+            self.assertTrue(any("hardcoded numeric record ID '173849201938475629'" in w for w in warnings))
 
     def test_portable_patterns_env_vars_regex_and_input_text_do_not_warn(self):
         with tempfile.TemporaryDirectory() as tmp:

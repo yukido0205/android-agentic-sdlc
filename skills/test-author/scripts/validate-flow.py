@@ -45,7 +45,7 @@ RECORD_ID_LITERAL_PATTERN = re.compile(
     r"(?<!\w)(?:#\d{5,}|(?:ORD|INV|TXN|TRX|PAY|REQ|USR|ACC|BK|JOB|ID)[-_]\d{4,})(?!\w)",
     re.IGNORECASE,
 )
-LONG_NUMERIC_ID_PATTERN = re.compile(r"(?<!\w)\d{7,8}(?!\w)")
+LONG_NUMERIC_ID_PATTERN = re.compile(r"(?<!\w)\d{7,}(?!\w)")
 REGEX_HINT_PATTERN = re.compile(r"(\.\*|\.\+|\\d|\\w|\\s|\[[^\]]+\]|\^|\$)")
 SAFE_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "test.local"}
 LIST_CMD_PATTERN = re.compile(r"^(\s*)-\s*([A-Za-z0-9_]+)\s*:(.*)$")

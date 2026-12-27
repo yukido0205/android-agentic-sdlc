@@ -147,7 +147,7 @@ chmod +x install.sh
 }
 ```
 
-*(Đặt `MAESTRO_WRAPPER_RAW=1` để tắt lọc tạm thời, `MAESTRO_WRAPPER_MAX_NODES=120` để chỉnh giới hạn node, hoặc lọc file trực tiếp bằng `python3 scripts/maestro-mcp-wrapper.py --filter dump.xml`.)*
+*(Đặt `MAESTRO_WRAPPER_RAW=1` để tắt lọc tạm thời, `MAESTRO_WRAPPER_MAX_NODES=120` để chỉnh giới hạn node, `MAESTRO_WRAPPER_MAX_INSPECTS=20` để chỉnh ngưỡng ngắt mạch session (`0` = không giới hạn), hoặc lọc file trực tiếp bằng `python3 scripts/maestro-mcp-wrapper.py --filter dump.xml`.)*
 
 ---
 

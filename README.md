@@ -147,7 +147,7 @@ To strip pure layout containers (`ViewGroup`, `FrameLayout`, `LinearLayout`, etc
 }
 ```
 
-*(Set `MAESTRO_WRAPPER_RAW=1` to bypass filtering, `MAESTRO_WRAPPER_MAX_NODES=120` to adjust the node cap, or run `python3 scripts/maestro-mcp-wrapper.py --filter dump.xml` standalone.)*
+*(Set `MAESTRO_WRAPPER_RAW=1` to bypass filtering, `MAESTRO_WRAPPER_MAX_NODES=120` to adjust the node cap, `MAESTRO_WRAPPER_MAX_INSPECTS=20` to adjust the session circuit breaker (`0` = unlimited), or run `python3 scripts/maestro-mcp-wrapper.py --filter dump.xml` standalone.)*
 
 ---
 

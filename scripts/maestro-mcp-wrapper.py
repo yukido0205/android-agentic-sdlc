@@ -574,13 +574,12 @@ def run_mcp_proxy(
                 if stripped.startswith("{"):
                     try:
                         resp = json.loads(stripped)
-                        if isinstance(resp, dict) and "id" in resp and "error" not in resp:
+                        if isinstance(resp, dict) and "id" in resp:
                             req_id = resp["id"]
                             call_num: Optional[int] = None
                             with pending_lock:
-                                if req_id in pending_inspect_counts:
-                                    call_num = pending_inspect_counts.pop(req_id)
-                            if call_num is not None:
+                                call_num = pending_inspect_counts.pop(req_id, None)
+                            if call_num is not None and "error" not in resp:
                                 _filter_mcp_response_obj(resp, max_nodes=max_nodes)
                                 if inspect_limit > 0 and call_num >= warn_threshold:
                                     _append_inspect_budget_warning(resp, call_num, inspect_limit)

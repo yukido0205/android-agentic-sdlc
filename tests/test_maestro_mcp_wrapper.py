@@ -255,6 +255,46 @@ for line in sys.stdin:
             # Non-inspect tool `run` still passes through after circuit breaker trips
             self.assertEqual(resps[4]["result"]["content"][0]["text"], "run-ok")
 
+    def test_e2e_stdio_mcp_proxy_clears_pending_id_on_jsonrpc_error(self):
+        mock_server_code = r'''
+import json, sys
+for line in sys.stdin:
+    req = json.loads(line)
+    rid = req.get("id")
+    if req.get("method") == "tools/call":
+        name = req["params"]["name"]
+        if name == "inspect_screen":
+            resp = {"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": "device disconnected"}}
+        else:
+            resp = {"jsonrpc": "2.0", "id": rid, "result": {"content": [{"type": "text", "text": "<hierarchy><node text=\"Raw\" /></hierarchy>"}]}}
+        sys.stdout.write(json.dumps(resp) + "\n")
+        sys.stdout.flush()
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            mock_srv = Path(tmp) / "mock_maestro_mcp_err.py"
+            mock_srv.write_text(mock_server_code, encoding="utf-8")
+
+            # Reuse id=1 for a subsequent non-inspect call after inspect_screen returns JSON-RPC error
+            requests = "\n".join([
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "inspect_screen", "arguments": {}}}),
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run", "arguments": {"flow": "- tapOn: OK"}}}),
+            ]) + "\n"
+
+            proc = subprocess.run(
+                [sys.executable, str(WRAPPER_PATH), "--maestro-cmd", f"{sys.executable} {mock_srv}"],
+                input=requests,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            resps = [json.loads(ln) for ln in proc.stdout.strip().splitlines()]
+            self.assertEqual(len(resps), 2)
+            self.assertIn("error", resps[0])
+            # Reused id=1 on `run` must NOT be treated as a pending inspect_screen response
+            self.assertEqual(resps[1]["result"]["content"][0]["text"], '<hierarchy><node text="Raw" /></hierarchy>')
+
     def test_suite_runner_select_digest_nodes_keeps_unlabeled_clickable(self):
         nodes = [
             {"id": "", "text": "", "desc": "", "clickable": False, "bounds": "[0,0][100,100]"},

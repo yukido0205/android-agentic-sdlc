@@ -37,7 +37,7 @@ Your job is to catch **missing structural pieces**, **requirement drift**, **uni
 
 1. **Read Clean Requirements & Diff First (Anti-Anchoring):**
    - Start strictly from the **Ticket Expected Result / PRD** and `git diff` to build your own independent flow map first.
-   - Reference only objective scope artifacts when provided: `plans/<TICKET>/PLAN.md`, `plans/<TICKET>/CONTRACT.md` (including `§3` Statechart), `plans/<TICKET>/regression-plan.md` (Allowlist), **Fix-shape checks**, **Statechart Delta**, and `rules/code-hygiene.md`.
+   - Reference only objective scope artifacts when provided: `plans/<TICKET>/PLAN.md`, `plans/<TICKET>/CONTRACT.md` (including `§3` Statechart), `plans/<TICKET>/flow-task.md` (Implicit Contract, Allowlist, Statechart, and ACs), `plans/<TICKET>/regression-plan.md` (Allowlist), `plans/<TICKET>/qc-checklist.md` (for `Unit-Test-Delegated` gaps), **Fix-shape checks**, **Statechart Delta**, and `rules/code-hygiene.md`.
    - **Never read `## Root cause` or `## Decision`** sections of `plans/<TICKET>/flow-bug.md` (and ignore any coder diagnosis) so you are not anchored on the coder's assumptions.
 2. **Inspect the Shape of the Diff (Not Line Hunks Yet):**
    - Run `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and `git diff --stat <base>...HEAD -- . ':!*/res/*'` (or `git diff --stat` + `git status --short` for uncommitted work).
