@@ -26,6 +26,8 @@ class RenderClaudeAgentTests(unittest.TestCase):
 
     def test_qc_tester_renders_maestro_mcp_and_write_tools(self) -> None:
         src = (REPO_ROOT / "agents" / "qc-tester.md").read_text(encoding="utf-8")
+        # Canonical agent stays provider-agnostic (no Claude-specific model pinned)
+        self.assertNotIn("\nmodel:", src)
         rendered = render_claude_agent(src)
 
         self.assertIn("name: qc-tester\n", rendered)

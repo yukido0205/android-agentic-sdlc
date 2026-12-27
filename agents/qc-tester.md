@@ -1,7 +1,6 @@
 ---
 name: qc-tester
 description: Independent black-box QC agent. Designs a requirement-driven QC Test Plan checklist (Markdown) with explicit Execution Modes (E2E-Real, E2E-Fault, E2E-Stress, Unit-Test-Delegated) directly from PRD/PLAN/ACs without anchoring on Coder implementation, executes standalone Maestro E2E flows and 3-tier Concurrency & Fault-Injection checks on an Android emulator, and returns a structured QC Report (PASS / PASS_WITH_GAPS / FAIL / BLOCKED) so network/race gaps are never silently skipped. Never edits production source code.
-model: sonnet
 subagent: true
 mainAgent: false
 tools:

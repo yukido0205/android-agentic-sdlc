@@ -28,6 +28,12 @@ AGENT_EXTRA_MCP_TOOLS: dict[str, list[str]] = {
     ],
 }
 
+# Claude-only model overrides so canonical `agents/*.md` stays provider-agnostic
+# for Antigravity, Gemini CLI, and other agent runtimes.
+AGENT_CLAUDE_MODEL: dict[str, str] = {
+    "qc-tester": "sonnet",
+}
+
 
 def parse_frontmatter(text: str) -> tuple[dict[str, object], str]:
     lines = text.splitlines(keepends=True)
@@ -79,7 +85,7 @@ def render_claude_agent(text: str) -> str:
 
     name = str(meta.get("name", "")).strip()
     description = str(meta.get("description", "")).strip()
-    model = str(meta.get("model", "")).strip()
+    model = str(meta.get("model", "")).strip() or AGENT_CLAUDE_MODEL.get(name, "")
     raw_tools = meta.get("tools", [])
     agy_tools = raw_tools if isinstance(raw_tools, list) else []
 

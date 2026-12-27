@@ -2,7 +2,6 @@
 name: test-runner
 description: "Device automation for Android — verifies PRD behavior, runs regression suites, and checks Figma design specs on device. Supports high-volume test suites (~270 items) with real-time live terminal monitoring, instant defect logging, and state reset. Use when verifying a step, running regression, testing on emulator, or when the user says '/test-runner', 'verify on device', 'run regression', 'test PROJ-123'."
 argument-hint: "<target> [-m repro|step|regression|smoke] [--filter <tag>] [--fail-fast [N]]"
-model: sonnet
 allowed-tools:
   - Read
   - Edit

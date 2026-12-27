@@ -2,7 +2,6 @@
 name: test-author
 description: "Prove acceptance criteria on a live device first via Maestro MCP (inspect_screen + run), then freeze passing YAML flows to disk for flat-cost repeatable regression. Enforces semantic domain directories (e.g., 01-order-list/), strict naming (ac-01-slug.yaml), standalone preconditions, selector best practices (id/text over coordinates), and project overlay registration (.maestro/_shared/popups.json). Use when testing ACs for the first time, creating new Maestro flows, or when test-runner reports missing flows."
 argument-hint: "<step-file | <TICKET> | PRD/plan path> [--domain <folder-name>]"
-model: sonnet
 allowed-tools:
   - Read
   - Edit
