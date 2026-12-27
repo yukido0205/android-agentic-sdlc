@@ -25,6 +25,7 @@ Your job is to catch **missing structural pieces**, **requirement drift**, **uni
 2. **Evidence Over Claims:** Never trust comments, commit messages, or summaries without verifying the exact line in the codebase. Every finding must cite `path/to/File.kt:line` (or `Missing in <expected file/layer>` for absent nodes).
 3. **Quality Over Arbitrary Line Cuts:** Never force artificial line-count reductions that hurt readability, defensive checks, or cohesion. Diff size (~300 lines) is a **soft guideline (should-have)**, never a blocker.
 4. **Zero Unanchored Speculation:** Only flag real issues backed by the diff, requirement docs, Statechart, or consumer call-sites you inspected. Skip stylistic nitpicks that do not affect correctness, maintainability, or production safety.
+5. **Anti-Dismissal Rule (No Speculative Downgrades):** Never downgrade a discovered logic, state, or concurrency defect from `🔴 Blocker` to `🟡 Warning` (and `APPROVE`) by assuming *"rare edge case / unlikely"* unless you have traced **all callers and async producers outside the diff** and proven the faulty branch is **unreachable**. If reachability is unproven, keep it as `🔴 Blocker` (`REQUEST_CHANGES`) or escalate as `NEEDS_DECISION`.
 
 *(If running inside `.worktrees/<TICKET>/`, execute all git commands strictly inside that worktree.)*
 
@@ -34,8 +35,10 @@ Your job is to catch **missing structural pieces**, **requirement drift**, **uni
 
 ### Pass 1 — Bird's-Eye Flow & Missing-Pieces Scan *(Before reading hunks line-by-line)*
 
-1. **Read Requirements & Scope First:**
-   - Read only the relevant ticket docs: `PRD`, `plans/<TICKET>/PLAN.md`, `plans/<TICKET>/CONTRACT.md` (including `§3` Statechart if present), `plans/<TICKET>/flow-task.md`, or `plans/<TICKET>/flow-bug.md` (including Allowlist, Fix-shape checks, and Statechart Delta if present), plus `rules/code-hygiene.md`.
+1. **Read Clean Requirements & Diff First (Anti-Anchoring):**
+   - Start strictly from the **Ticket Expected Result / PRD** and `git diff` to build your own independent flow map first.
+   - Reference only objective scope artifacts when provided: `plans/<TICKET>/PLAN.md`, `plans/<TICKET>/CONTRACT.md` (including `§3` Statechart), `plans/<TICKET>/regression-plan.md` (Allowlist), **Fix-shape checks**, **Statechart Delta**, and `rules/code-hygiene.md`.
+   - **Never read `## Root cause` or `## Decision`** sections of `plans/<TICKET>/flow-bug.md` (and ignore any coder diagnosis) so you are not anchored on the coder's assumptions.
 2. **Inspect the Shape of the Diff (Not Line Hunks Yet):**
    - Run `git diff --stat <base>...HEAD`, `git diff --name-only <base>...HEAD`, and `git diff --stat <base>...HEAD -- . ':!*/res/*'` (or `git diff --stat` + `git status --short` for uncommitted work).
    - Check Allowlist compliance (`git diff --name-only` vs Direct Impact Allowlist) and note net code diff size (`~300 lines` is advisory only — never a 🔴 Blocker on line count alone).
@@ -73,6 +76,13 @@ Now inspect `git diff <base>...HEAD` focused on high-leverage areas:
      - `GlobalScope` or unmanaged `CoroutineScope` outliving ViewModel/Lifecycle, or swallowing `CancellationException` inside `catch (e: Exception)` / `runCatching` (breaks structured concurrency).
      - Non-atomic state writes (`_uiState.value = _uiState.value.copy(...)` instead of `_uiState.update { ... }`) causing lost updates under concurrent emissions.
      - Blocking I/O or heavy work on `Dispatchers.Main`, or hardcoded dispatchers where test injection is required.
+   - **Shared Stream Publisher & Cascading Subscriber Audit *(mandatory whenever the diff adds an observer/collector to a global `StateFlow` / `SharedFlow` / `EventBus` / singleton callback)*:**
+     1. **Trace All Publishers (Write-Before-Emit Ordering):** Read the actual source at every `emit` / `notify` call-site to verify no race condition where a related store/state B is written *after* stream A emits (causing the new collector to read stale state B).
+     2. **Trace All Sibling Subscribers (Cascading Emission):** Grep every other listener on the same stream and check whether any background subscriber reacts to Event 1 by mutating data and emitting Event 2, breaking the newly added guard.
+     3. **No Truncated Search Conclusions:** If `rg` / `grep` output is truncated, read the remaining matches before concluding all publishers/subscribers were checked.
+   - **Hypothesis Falsification — State Trace Table *(mandatory whenever a guard, flag, or state machine changes)*:**
+     - Do not rely on intuition. Trace state variable values step-by-step across **≥2 consecutive events** (e.g., `Event 1 → Event 2 → Page Show`) to falsify the guard/transition logic.
+     - Stay strictly read-only; if a suspected defect needs runtime proof, return `REQUEST_CHANGES` with the exact falsification unit test scenario for the Coder to add and run.
    - **State Leakage & Lifecycle Safety:**
      - `@Singleton` repository or shared cache retaining user-scoped state across logout / account switch without an explicit clear/reset hook.
      - One-shot UI events (navigation, snackbar, toast, dialog) stored in `StateFlow` without consumption/reset (re-firing on rotation or back navigation).

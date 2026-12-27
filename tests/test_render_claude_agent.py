@@ -20,18 +20,24 @@ class RenderClaudeAgentTests(unittest.TestCase):
         self.assertIn("# Code Reviewer — Independent Production-Impact & Requirement Auditor", rendered)
         self.assertIn("Layer-by-Layer Unit Test Coverage Gate", rendered)
         self.assertIn("Concurrency, State Leakage & Silent Failures Audit", rendered)
+        self.assertIn("Anti-Dismissal Rule", rendered)
+        self.assertIn("Shared Stream Publisher & Cascading Subscriber Audit", rendered)
+        self.assertIn("State Trace Table", rendered)
 
     def test_qc_tester_renders_maestro_mcp_and_write_tools(self) -> None:
         src = (REPO_ROOT / "agents" / "qc-tester.md").read_text(encoding="utf-8")
         rendered = render_claude_agent(src)
 
         self.assertIn("name: qc-tester\n", rendered)
+        self.assertIn("model: sonnet\n", rendered)
         self.assertIn("tools: Read, Glob, Grep, Edit, MultiEdit, Write, Bash, mcp__maestro__list_devices, mcp__maestro__inspect_screen, mcp__maestro__run, mcp__maestro__cheat_sheet\n", rendered)
         self.assertNotIn("disallowedTools:", rendered)
         self.assertIn("# QC Tester — Independent Doc-Driven Test Author & Executor", rendered)
         self.assertIn("Concurrency & Fault-Injection Playbook (3 Tiers)", rendered)
         self.assertIn("Unit-Test-Delegated", rendered)
         self.assertIn("PASS_WITH_GAPS", rendered)
+        self.assertIn("Bugfix-Scoped QC", rendered)
+        self.assertIn("Data-Mismatch Stop Rule", rendered)
 
     def test_install_sh_installs_agents_for_both_targets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -79,6 +79,7 @@ def render_claude_agent(text: str) -> str:
 
     name = str(meta.get("name", "")).strip()
     description = str(meta.get("description", "")).strip()
+    model = str(meta.get("model", "")).strip()
     raw_tools = meta.get("tools", [])
     agy_tools = raw_tools if isinstance(raw_tools, list) else []
 
@@ -99,6 +100,8 @@ def render_claude_agent(text: str) -> str:
     if description:
         escaped_desc = description.replace('"', '\\"')
         fm_lines.append(f'description: "{escaped_desc}"')
+    if model:
+        fm_lines.append(f"model: {model}")
     if claude_tools:
         fm_lines.append(f"tools: {', '.join(claude_tools)}")
     if agy_tools and not has_write:
