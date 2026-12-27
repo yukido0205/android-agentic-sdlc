@@ -180,3 +180,11 @@ Installed automatically by `install.sh` into `.agents/agents/` (Antigravity) and
 | **`qc-tester`** | Test-only (`qc-checklist.md` + `.maestro/**`) | Designs an independent black-box QC checklist with 4 **Execution Modes** (`E2E-Real`, `E2E-Fault`, `E2E-Stress`, `Unit-Test-Delegated`), runs a **3-tier Concurrency & Fault-Injection Playbook** via Maestro + `suite-runner.py --install`, and reports `PASS` / `PASS_WITH_GAPS` / `FAIL` / `BLOCKED` so network/race gaps are never silently skipped. |
 
 Both agents can be invoked standalone or automatically in parallel during `/flow-task` Phase 3, `/flow-bug` Phase 3, and `/plan-slicing step` Phase C.
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).
+
+*Android, Kotlin, Claude, Gemini, Antigravity, Maestro, Figma, Jira, GitLab, GitHub, and Slack are trademarks of their respective owners. This project is an independent open-source toolkit and is not affiliated with, sponsored by, or endorsed by any of them.*
