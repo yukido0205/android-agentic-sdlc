@@ -22,8 +22,8 @@ Create on first run; read it first on every run. It is the resume point. Layout:
 Phase: 1|2|3|4|5   Gate passed: 0|1|2|3   Track: fast|full   Branch: <name>   Base: <branch>
 ## Root cause      ← phase 1, ≤6 bullets
 ## Decision        ← gate 1, the user's words + any PM ruling id
-## Fix-shape checks ← phase 1 step 6 (b–d): the checks that fired and their tables
-## Statechart delta ← phase 1 step 6e (when check c or d fires on Full track): Before -> After statechart, else `Statechart: SKIPPED (<reason>)`
+## Fix-shape checks ← phase 1 step 6 (b–e): the checks that fired and their tables
+## Statechart delta ← phase 1 step 6f (when check c, d, or e fires on Full track): Before -> After statechart, else `Statechart: SKIPPED (<reason>)`
 ## Risks           ← phase 1, top 5 only
 ## Regression plan ← path to regression-plan.md
 ## Acceptance      ← device lines, one "- " bullet each (the e2e skill reads them as AC-n):
@@ -63,7 +63,7 @@ recorded phase. Never redo a passed gate.
    b. Derive the 3-Tier Regression Matrix (Tier 1 Repro, Tier 2 Downstream/adjacent flows, Tier 3 Lifecycle/state invariants).
    c. Write `plans/<TICKET>/regression-plan.md` and append the derived regression lines to **Acceptance** in `plans/<TICKET>/flow-bug.md`.
 6. Open questions. Classify the planned fix by its shape and run every check whose trigger matches
-   (none match → only (a)). Record (b–d) under **Fix-shape checks**.
+   (none match → only (a)). Record (b–e) under **Fix-shape checks**.
    a. Always: for each step in the fix path ask "what if this fails / is empty / is duplicated /
       races / is retried?"
    b. **Bypass** — the fix skips, short-circuits, reorders or replaces an existing path (early
@@ -79,7 +79,12 @@ recorded phase. Never redo a passed gate.
       server/session → token refresh, offline.
    d. **Timing** — the fix depends on order, threads, delays, callbacks or lifecycle timing. List the
       interleavings it must survive; each one becomes a device or unit line.
-   e. **Statechart Delta (when `c` or `d` fires on Full track)** — invoke `design-state` Mode 2 (`--delta`) to render `### Before (Buggy)` (auto-ignored by validator) vs `### After (Fixed)` `stateDiagram-v2` + Transition Table in `plans/<TICKET>/flow-bug.md` (highlighting missing `IGNORE`/`DROP` or broken exits) and validate with `python3 skills/design-state/scripts/validate-statechart.py plans/<TICKET>/flow-bug.md`.
+   e. **Global Stream & Multi-Emission** — the fix adds a new listener/collector to a shared/global
+      stream (`StateFlow`, `SharedFlow`, `EventBus`, singleton callback). Before writing code, fill all 3 items:
+      1. **All Publishers (Write-Before-Emit Ordering):** list every publisher and verify dependent stores/state/singletons are written *before* `emit`/`notify`.
+      2. **All Sibling Subscribers (Cascading Emission):** list other active subscribers on the same stream and check if any background listener triggers a cascading Event 2 after Event 1.
+      3. **Combinatorial Input Matrix:** when the flow has ≥2 independent dimensions (e.g., 2×2 `Option A / Skip A` × `Option B / Skip B`), list both the ticket cell and adjacent cells for the test table.
+   f. **Statechart Delta (when `c`, `d`, or `e` fires on Full track)** — invoke `design-state` Mode 2 (`--delta`) to render `### Before (Buggy)` (auto-ignored by validator) vs `### After (Fixed)` `stateDiagram-v2` + Transition Table in `plans/<TICKET>/flow-bug.md` (highlighting missing `IGNORE`/`DROP` or broken exits) and validate with `python3 skills/design-state/scripts/validate-statechart.py plans/<TICKET>/flow-bug.md`.
    Then list only the questions the code and PRD cannot answer. Check the PRD and the
    other platform's fix if the user mentions one.
 
@@ -100,7 +105,11 @@ Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Ra
    - new public API that only tests call;
    - flatten deep nesting with guard clauses and strip dead code on the changed files.
 5. **Scope check**: `git diff --name-only` against `guard-blast`'s Direct Impact Allowlist (from `plans/<TICKET>/regression-plan.md`). Any extra file not in the allowlist is either explicitly justified in one line in the state file or reverted. No cleanup-while-here.
-6. **Layer-by-Layer unit tests** for the new behaviour (cover every touched logic-bearing layer — Domain/UseCase, ViewModel/State, Data/Repo — skipping pure pass-through DI/wiring); run the feature tests + the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). A failing test →
+6. **Layer-by-Layer unit tests** for the new behaviour (cover every touched logic-bearing layer — Domain/UseCase, ViewModel/State, Data/Repo — skipping pure pass-through DI/wiring):
+   - **Opposite Branch & Combinatorial Matrix:** Whenever a shared guard/branch is modified, include at least 1 unit test for the **nearest opposite branch** (and adjacent cells from the Combinatorial Input Matrix if ≥2 dimensions exist).
+   - **Multi-Event Sequence (≥2 Events):** For any async / reactive stream flow, include at least 1 unit test simulating **≥2 consecutive events** (e.g., Event 1 session/state change → Event 2 background data update → screen re-entry), not just isolated single-intent tests.
+   - *(Testing Pyramid Boundary: keep full combinatorial & multi-event matrices in fast Unit Tests; keep device E2E tightly scoped to Repro + 1–2 adjacent flows.)*
+   Run the feature tests + the project linter (e.g. `:app:ktlintCheck`, `detekt`, or `spotlessCheck`). A failing test →
    fix it, never skip it. **Build or compile failure → fix once; if it fails again, stop and show the
    error.** No retry loop.
    A test may be waived only with a named cause, from a full stack trace (or a thread dump if it
@@ -113,9 +122,9 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
 
 1. Device (**`qc-tester` Subagent** when not inside a `flow-queue` worker; inline fallback otherwise — may run in parallel with `code-reviewer` in step 2b once the APK is built):
    a. Add the regression plan's lines to **Acceptance** (once) in `plans/<TICKET>/flow-bug.md`.
-   b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **`qc-tester`** (`agents/qc-tester.md`; pass only ticket ID, Acceptance bullets, `plans/<TICKET>/regression-plan.md`, `.maestro/<TICKET>/`, and `--install`; strict write scope `plans/<TICKET>/qc-checklist.md` + `.maestro/**` only — never edit app source code; returns a ≤20-line QC Report + `debug/digest_*.md` / `issues/NN-*.md` paths):
-      - **New regression ACs without frozen flows:** prove live via `test-author` (Maestro MCP → freeze standalone `.yaml` + `validate-flow.py`; never `adb shell uiautomator dump`).
-      - **Existing flows & regression:** run `python3 skills/test-runner/scripts/suite-runner.py plans/<TICKET>/flow-bug.md -m regression --install` (block-waits for Terminal completion — never poll `progress.log`; on failure read `debug/digest_<ac>_<ts>.md` in 1 call and fix up to 2 selector/overlay issues before returning genuine app failures to the main agent).
+   b. Build the debug APK (`./gradlew assembleDebug` or `gradle-build.py` in `.worktrees/`), then delegate device execution to **`qc-tester`** (`agents/qc-tester.md`, **Bugfix-Scoped QC** mode; prefer a fast/lightweight model tier if the host runtime supports selecting one, e.g. `flash` on Antigravity/Gemini or `sonnet` on Claude Code, instead of a heavy reasoning model; strict write scope `plans/<TICKET>/qc-checklist.md` + `.maestro/**` only — never edit app source code; returns a ≤20-line QC Report + `debug/digest_*.md` / `issues/NN-*.md` paths). **Split Authoring and Regression into 2 separate fresh-context `qc-tester` sessions** whenever both are needed (never run both in one session):
+      - **Session A — Authoring (only if new regression ACs lack frozen flows):** deploy the freshly built APK to the target `<device_id>` first (`ANDROID_SERIAL=<device_id> ./gradlew installDebug` or `adb -s <device_id> install -r <apk>`) so live MCP proving runs against the fixed build rather than the stale Phase 1 APK; then pass only ticket ID, the missing Acceptance bullets (Repro + 1–2 adjacent flows from `regression-plan.md`), `<device_id>`, and `.maestro/<TICKET>/` → prove live via `test-author` (Maestro MCP → freeze standalone `.yaml` + `validate-flow.py`; never `adb shell uiautomator dump`), then end Session A.
+      - **Session B — Frozen Suite Execution (fresh session):** pass only ticket ID, `plans/<TICKET>/regression-plan.md`, `.maestro/<TICKET>/`, and `--install` → run `python3 skills/test-runner/scripts/suite-runner.py plans/<TICKET>/flow-bug.md -m regression --install` (block-waits for Terminal completion — never poll `progress.log`; on failure read `debug/digest_<ac>_<ts>.md` in 1 call; stop immediately on `DATA_MISMATCH` if ≥2 old flows fail on hardcoded IDs, or fix up to 2 selector/overlay issues before returning genuine app failures).
    c. AC-1 (the repro) must now pass; all regression flows must also pass. If `qc-tester` returns `PASS_WITH_GAPS` (e.g., a race condition or HTTP fault classified as `Unit-Test-Delegated` after Tier 1–2), verify the delegated scenario is covered by a passing unit test with negative control and surface the explicit gap at Gate 2.
    d. **Negative control** — each line added for this ticket that guards new behaviour (not a line
       that checks an adjacent flow is unchanged) runs once on unfixed code: the base build, or the
@@ -127,9 +136,10 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
 2. Review, in three parts:
    a. `ship-mr` Step 1–2 (review + gate, no MR text yet).
    b. **Independent (`code-reviewer`)** (Full track, or any fix where a fix-shape check fired) — spawn the
-      **`code-reviewer`** agent (`agents/code-reviewer.md`, read-only) with only the diff (`git diff <base>...HEAD`), the ticket's expected
-      result, the Allowlist (`plans/<TICKET>/regression-plan.md`), the **Fix-shape checks** tables, `plans/<TICKET>/qc-checklist.md` (if present, to verify `Unit-Test-Delegated` gaps), and the **Statechart Delta** (if generated). Don't give it the diagnosis or the Decision, so it
-      isn't anchored on them. Its findings (including Concurrency/State Leakage/Silent Failures and Layer-by-Layer Unit Test Coverage Gate) go through step 3 like any other.
+      **`code-reviewer`** agent (`agents/code-reviewer.md`, read-only) with **only objective inputs**: the diff (`git diff <base>...HEAD`), the ticket's **Expected Result / Acceptance Criteria**, the Allowlist (`plans/<TICKET>/regression-plan.md`), the **Fix-shape checks** tables, `plans/<TICKET>/qc-checklist.md` (if present, to verify `Unit-Test-Delegated` gaps), and the **Statechart Delta** (if generated).
+      - **Anti-Anchoring (Mandatory):** Do **NOT** pass the `plans/<TICKET>/flow-bug.md` file path (it contains `## Root cause` and `## Decision`); paste/extract only the objective sections above.
+      - **No Leading Prompts:** Do **NOT** add a subjective checklist such as *"Specifically check: X, Y, Z"* to the reviewer prompt — let the reviewer discover blind spots independently.
+      Its findings (including Concurrency/Shared Stream/State Leakage/Silent Failures, Anti-Dismissal checks, and Layer-by-Layer Unit Test Coverage Gate) go through step 3 like any other.
    c. **Claim check** — every code comment and commit-message line that states a cause or a source
       ("X is created by Y", "Z never runs here") cites a line read in this session. Otherwise fix it
       or delete it.
