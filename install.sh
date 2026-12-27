@@ -233,3 +233,28 @@ elif [[ "$SCOPE" == "global" ]]; then
     register_claude_pretool_hook "$HOME/.claude/settings.json"
   fi
 fi
+
+print_mcp_wrapper_hint() {
+  local wrapper_path="$1"
+  echo ""
+  echo "💡 Recommended — Maestro MCP Token Filter & Circuit Breaker:"
+  echo "   Point your MCP client's 'maestro' server to:"
+  echo "   { \"command\": \"python3\", \"args\": [\"$wrapper_path\"] }"
+  echo "   (Cuts inspect_screen tokens 75–92% and enforces default 20-call session cap via MAESTRO_WRAPPER_MAX_INSPECTS.)"
+}
+
+if [[ "$SCOPE" == "project" ]]; then
+  if [[ "$WITH_ROOT_SCRIPTS" == "true" ]]; then
+    print_mcp_wrapper_hint "$PROJECT_DIR/scripts/maestro-mcp-wrapper.py"
+  elif [[ "$TARGET" == "claude" ]]; then
+    print_mcp_wrapper_hint "$PROJECT_DIR/.claude/scripts/maestro-mcp-wrapper.py"
+  else
+    print_mcp_wrapper_hint "$PROJECT_DIR/.agents/scripts/maestro-mcp-wrapper.py"
+  fi
+elif [[ "$SCOPE" == "global" ]]; then
+  if [[ "$TARGET" == "claude" ]]; then
+    print_mcp_wrapper_hint "$HOME/.claude/scripts/maestro-mcp-wrapper.py"
+  else
+    print_mcp_wrapper_hint "$HOME/.gemini/config/scripts/maestro-mcp-wrapper.py"
+  fi
+fi

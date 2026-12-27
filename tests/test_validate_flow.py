@@ -162,6 +162,33 @@ class ValidateFlowTests(unittest.TestCase):
             self.assertTrue(any("hardcoded email" in w for w in warnings))
             self.assertTrue(any("hardcoded phone-like literal" in w for w in warnings))
 
+    def test_hardcoded_uuid_and_record_ids_in_selectors_warn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            flow = self._write_flow(
+                root,
+                "01-orders/ac-01-order-detail.yaml",
+                (
+                    "appId: com.example.app\n"
+                    "---\n"
+                    "- launchApp:\n"
+                    "    clearState: false\n"
+                    "    stopApp: true\n"
+                    "- tapOn:\n"
+                    "    text: \"ORD-987654\"\n"
+                    "- assertVisible: \"#123456\"\n"
+                    "- assertVisible:\n"
+                    "    text: \"550e8400-e29b-41d4-a716-446655440000\"\n"
+                    "- assertVisible: \"88472910\"\n"
+                ),
+            )
+            errors, warnings = validate_flow.validate_file(flow)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("hardcoded record ID 'ORD-987654'" in w for w in warnings))
+            self.assertTrue(any("hardcoded record ID '#123456'" in w for w in warnings))
+            self.assertTrue(any("hardcoded UUID '550e8400-e29b-41d4-a716-446655440000'" in w for w in warnings))
+            self.assertTrue(any("hardcoded numeric record ID '88472910'" in w for w in warnings))
+
     def test_portable_patterns_env_vars_regex_and_input_text_do_not_warn(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

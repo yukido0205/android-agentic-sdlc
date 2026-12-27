@@ -201,6 +201,60 @@ for line in sys.stdin:
             run_txt = resps[2]["result"]["content"][0]["text"]
             self.assertEqual(run_txt, "<raw_unchanged_payload>")
 
+    def test_e2e_stdio_mcp_proxy_circuit_breaker_warns_and_blocks_excess_inspects(self):
+        mock_server_code = r'''
+import json, sys
+XML = """<hierarchy>
+  <node resource-id="com.app:id/btn_ok" text="Confirm" clickable="true" bounds="[10,20][300,100]" />
+</hierarchy>"""
+for line in sys.stdin:
+    req = json.loads(line)
+    rid = req.get("id")
+    if req.get("method") == "tools/call":
+        name = req["params"]["name"]
+        txt = XML if name == "inspect_screen" else "run-ok"
+        resp = {"jsonrpc": "2.0", "id": rid, "result": {"content": [{"type": "text", "text": txt}]}}
+        sys.stdout.write(json.dumps(resp) + "\n")
+        sys.stdout.flush()
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            mock_srv = Path(tmp) / "mock_maestro_mcp.py"
+            mock_srv.write_text(mock_server_code, encoding="utf-8")
+
+            requests = "\n".join([
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "inspect_screen", "arguments": {}}}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "inspect_screen", "arguments": {}}}),
+                json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "inspect_screen", "arguments": {}}}),
+                json.dumps({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "run", "arguments": {"flow": "- tapOn: Confirm"}}}),
+            ]) + "\n"
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(WRAPPER_PATH),
+                    "--max-inspects",
+                    "2",
+                    "--maestro-cmd",
+                    f"{sys.executable} {mock_srv}",
+                ],
+                input=requests,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            resps = {r["id"]: r for r in (json.loads(ln) for ln in proc.stdout.strip().splitlines())}
+            self.assertEqual(len(resps), 4)
+
+            # Call 2 hits warning threshold (2/2)
+            self.assertIn("WARNING: inspect_screen budget 2/2", resps[2]["result"]["content"][0]["text"])
+            # Call 3 is short-circuited by circuit breaker
+            self.assertTrue(resps[3]["result"].get("isError"))
+            self.assertIn("CIRCUIT BREAKER: inspect_screen limit (2)", resps[3]["result"]["content"][0]["text"])
+            # Non-inspect tool `run` still passes through after circuit breaker trips
+            self.assertEqual(resps[4]["result"]["content"][0]["text"], "run-ok")
+
     def test_suite_runner_select_digest_nodes_keeps_unlabeled_clickable(self):
         nodes = [
             {"id": "", "text": "", "desc": "", "clickable": False, "bounds": "[0,0][100,100]"},

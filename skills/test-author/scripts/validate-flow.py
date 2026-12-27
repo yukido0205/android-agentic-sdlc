@@ -38,6 +38,14 @@ COORDINATE_TAP_PATTERN = re.compile(r"point:\s*[\"']?\s*\d+\s*,\s*\d+", re.IGNOR
 EXCESSIVE_SLEEP_PATTERN = re.compile(r"^\s*-\s*sleep:\s*(\d+)", re.MULTILINE)
 EMAIL_LITERAL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 PHONE_LITERAL_PATTERN = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)")
+UUID_LITERAL_PATTERN = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+RECORD_ID_LITERAL_PATTERN = re.compile(
+    r"(?<!\w)(?:#\d{5,}|(?:ORD|INV|TXN|TRX|PAY|REQ|USR|ACC|BK|JOB|ID)[-_]\d{4,})(?!\w)",
+    re.IGNORECASE,
+)
+LONG_NUMERIC_ID_PATTERN = re.compile(r"(?<!\w)\d{7,8}(?!\w)")
 REGEX_HINT_PATTERN = re.compile(r"(\.\*|\.\+|\\d|\\w|\\s|\[[^\]]+\]|\^|\$)")
 SAFE_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "test.local"}
 LIST_CMD_PATTERN = re.compile(r"^(\s*)-\s*([A-Za-z0-9_]+)\s*:(.*)$")
@@ -168,6 +176,14 @@ def _looks_like_account_literal(value: str) -> Optional[str]:
         if domain not in SAFE_EMAIL_DOMAINS:
             return f"hardcoded email '{email_m.group(0)}'"
 
+    uuid_m = UUID_LITERAL_PATTERN.search(value)
+    if uuid_m:
+        return f"hardcoded UUID '{uuid_m.group(0)}'"
+
+    rec_m = RECORD_ID_LITERAL_PATTERN.search(value)
+    if rec_m:
+        return f"hardcoded record ID '{rec_m.group(0)}'"
+
     for phone_m in PHONE_LITERAL_PATTERN.finditer(value):
         candidate = phone_m.group(0).strip()
         if ":" in candidate or candidate.count(".") >= 2:
@@ -175,6 +191,10 @@ def _looks_like_account_literal(value: str) -> Optional[str]:
         digits = re.sub(r"\D", "", candidate)
         if 9 <= len(digits) <= 15:
             return f"hardcoded phone-like literal '{candidate}'"
+
+    num_id_m = LONG_NUMERIC_ID_PATTERN.search(value)
+    if num_id_m:
+        return f"hardcoded numeric record ID '{num_id_m.group(0)}'"
 
     return None
 
