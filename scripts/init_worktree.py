@@ -11,8 +11,45 @@ from __future__ import annotations
 import argparse
 import os
 import pathlib
+import re
 import subprocess
 import sys
+
+BUG_TYPES = {"bug", "bugfix", "fix", "hotfix"}
+TASK_TYPES = {"task", "feat", "feature", "slice"}
+VALID_TICKET_TYPES = sorted(BUG_TYPES | TASK_TYPES)
+
+
+def sanitize_slug(slug: str, ticket: str = "") -> str:
+    clean = re.sub(r"[^a-z0-9]+", "-", slug.strip().lower()).strip("-")
+    if ticket:
+        t_prefix = re.sub(r"[^a-z0-9]+", "-", ticket.strip().lower()).strip("-") + "-"
+        if clean.startswith(t_prefix):
+            clean = clean[len(t_prefix) :].strip("-")
+    return clean
+
+
+def resolve_branch_name(
+    ticket: str,
+    branch: str | None = None,
+    ticket_type: str | None = None,
+    slug: str | None = None,
+) -> str:
+    """Resolve standardized branch name matching flow-bug (`bugfix/...`) and flow-task (`feat/...`)."""
+    if branch and branch.strip():
+        return branch.strip()
+
+    t_clean = ticket.strip()
+    if ticket_type and ticket_type.strip():
+        prefix = "bugfix" if ticket_type.strip().lower() in BUG_TYPES else "feat"
+    else:
+        t_upper = t_clean.upper()
+        prefix = "bugfix" if t_upper.startswith(("BUG", "FIX", "HOTFIX")) else "feat"
+
+    clean_slug = sanitize_slug(slug, t_clean) if slug else ""
+    if clean_slug:
+        return f"{prefix}/{t_clean}-{clean_slug}"
+    return f"{prefix}/{t_clean}"
 
 
 def run_cmd(cmd: list[str], check: bool = True, cwd: str | None = None) -> str:
@@ -66,7 +103,15 @@ def symlink_item(src: pathlib.Path, dst: pathlib.Path, repo_root: pathlib.Path) 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Native Android Worktree Initializer for Parallel Agent Sessions")
     parser.add_argument("ticket", help="Ticket identifier (e.g. PAY-101, PROJ-123, BUG-404)")
-    parser.add_argument("-b", "--branch", help="Custom branch name (default: feature/<TICKET> or fix/<TICKET>)")
+    parser.add_argument("-b", "--branch", help="Custom branch name (default: feat/<TICKET>[-<slug>] or bugfix/<TICKET>[-<slug>])")
+    parser.add_argument(
+        "-t",
+        "--type",
+        dest="ticket_type",
+        choices=VALID_TICKET_TYPES,
+        help="Ticket classification ('bug' -> bugfix/<TICKET>, 'task'/'slice' -> feat/<TICKET>)",
+    )
+    parser.add_argument("--slug", help="Optional short kebab-case slug appended to branch name")
     parser.add_argument("--from-ref", dest="from_ref", default="HEAD", help="Base commit/branch reference (default: HEAD)")
     parser.add_argument(
         "--workers",
@@ -80,13 +125,7 @@ def main() -> None:
     ticket = args.ticket.strip()
     repo_root = get_repo_root()
 
-    branch = args.branch
-    if not branch:
-        ticket_upper = ticket.upper()
-        if ticket_upper.startswith("BUG") or ticket_upper.startswith("FIX"):
-            branch = f"fix/{ticket}"
-        else:
-            branch = f"feature/{ticket}"
+    branch = resolve_branch_name(ticket, branch=args.branch, ticket_type=args.ticket_type, slug=args.slug)
 
     worktree_dir = pathlib.Path(args.custom_dir).resolve() if args.custom_dir else repo_root / ".worktrees" / ticket
 

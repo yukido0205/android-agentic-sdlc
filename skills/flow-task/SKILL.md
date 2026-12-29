@@ -70,7 +70,7 @@ Wait for user decision. Record user response under **Decision & Step Ladder**.
 
 ## Phase 2 — Build (Scoped & Decoupled)
 
-1. **Branch & Workspace:** Branch `feat/<TICKET>-<slug>` from base. When running in parallel agents, execute inside `.worktrees/<TICKET>` (initialized via `scripts/init-worktree.sh`).
+1. **Branch & Workspace:** Branch `feat/<TICKET>-<slug>` from base. When running in parallel agents, execute inside `.worktrees/<TICKET>` (initialized via `python3 scripts/init_worktree.py <TICKET> --type task --slug <slug>`; if pre-provisioned without `-<slug>`, rename in place via `git branch -m feat/<TICKET>-<slug>`).
 2. **Baseline:** Run project unit tests with `--tests '*<feature>*'` to capture baseline count.
 3. **Pure Domain Extraction (if business logic is non-trivial):**
    - Invoke `code-domain` to extract pure Kotlin UseCases into `/domain/` (enforced pure by `pre-tool-guard.py`). Skip for pure UI/CRUD tasks.

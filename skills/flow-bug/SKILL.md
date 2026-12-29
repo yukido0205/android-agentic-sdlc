@@ -95,7 +95,7 @@ Show: the repro result, root cause (≤6 bullets), the track and why, **Blast Ra
 ## Phase 2 — Fix
 
 1. Branch: `bugfix/<TICKET>-<slug>` from the base the user names (default: the current release
-   branch). If on a dirty tree, ask.
+   branch). If already inside a pre-provisioned `.worktrees/<TICKET>` whose branch lacks `-<slug>` or uses a generic prefix, rename it in place (`git branch -m bugfix/<TICKET>-<slug>`). If on a dirty tree, ask.
 2. Baseline: Run the project's debug unit test task (e.g. `./gradlew testDebugUnitTest` or `./gradlew :app:test<Flavor>DebugUnitTest` per `build.gradle`) with `--tests '*<feature>*'` → record the test classes
    that actually ran and their counts. Zero classes, or only unrelated ones (quarantine, filter
    mismatch) → say so; don't record it as a baseline.
