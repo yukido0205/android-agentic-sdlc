@@ -63,8 +63,8 @@ Follow `references/statechart-patterns.md` for standard Android MVI patterns:
    | `Submitting` | `Submit` | `—` | `IGNORE` | `—` |
    | `Cancelled` | `ApiSuccess` | `—` | `DROP` | `—` |
    ```
-   - **`IGNORE`**: Stay in current `State` and absorb duplicate user intent (e.g., double-tap while `Submitting`).
-   - **`DROP`**: Discard stale async callback that arrives after leaving the expected state (e.g., `ApiSuccess` arriving when already `Cancelled` or `Idle`).
+   - **`IGNORE`**: Stay in current `State` and absorb duplicate user intent (e.g., double-tap while `Submitting`, or concurrent `401` joining an active single-flight refresh).
+   - **`DROP`**: Discard stale async callback that arrives after leaving the expected state or after a monotonic `epoch`/`requestId` advances (e.g., `ApiSuccess` arriving after `Cancel`/`Logout`, preventing zombie state resurrection — see TLA+-verified Pattern 5 in `references/statechart-patterns.md`).
    - **`*` / `ANY`**: Global transition valid from any non-terminal state (e.g., `SessionExpired -> LoggedOut`).
 3. **Lifecycle Recovery (1–2 lines):**
    - Explicitly state what happens on **Process death**, **Configuration change**, and **Background/Reopen** (e.g., `Process death in [Editing] -> restore draft via SavedStateHandle; in [Submitting] -> reset to [Editing] with Retry banner`).

@@ -21,3 +21,9 @@ venv/
 progress.log
 issues/
 *.tmp
+
+# Git worktrees for parallel agent sessions
+.worktrees/
+
+# TLA+ / TLC temporary state directories
+specs/tla/states/
