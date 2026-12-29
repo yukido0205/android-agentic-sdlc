@@ -44,7 +44,7 @@ class RenderClaudeAgentTests(unittest.TestCase):
     def test_install_sh_installs_agents_for_both_targets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             res = subprocess.run(
-                [str(REPO_ROOT / "install.sh"), "--project", tmp, "--target", "all"],
+                [str(REPO_ROOT / "install.sh"), "--project", tmp, "--target", "all", "--with-root-scripts"],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -64,6 +64,17 @@ class RenderClaudeAgentTests(unittest.TestCase):
 
             self.assertIn("disallowedTools: Write, Edit, MultiEdit", claude_reviewer.read_text(encoding="utf-8"))
             self.assertIn("mcp__maestro__inspect_screen", claude_qc.read_text(encoding="utf-8"))
+
+            for base in (tmp_path / ".agents", tmp_path / ".claude"):
+                self.assertTrue((base / "skills" / "watch-jira" / "SKILL.md").is_file())
+                self.assertTrue((base / "skills" / "watch-mr" / "SKILL.md").is_file())
+                self.assertTrue((base / "scripts" / "watch-daemon.py").is_file())
+                self.assertTrue((base / "scripts" / "watch-jira.py").is_file())
+                self.assertTrue((base / "scripts" / "watch-mr.py").is_file())
+                self.assertTrue((base / "scripts" / "watchers" / "config.py").is_file())
+
+            self.assertTrue((tmp_path / "scripts" / "watch-daemon.py").is_symlink())
+            self.assertTrue((tmp_path / "scripts" / "watchers" / "digest.py").is_file())
 
 
 if __name__ == "__main__":

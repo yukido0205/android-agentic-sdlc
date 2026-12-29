@@ -2,12 +2,13 @@
 """
 pre-tool-guard.py — Fast (<20ms) PreToolUse mechanical guardrails for Mobile Agent Skills.
 
-Enforces 5 hard rules before a tool executes:
+Enforces 6 hard rules before a tool executes:
 1. [domain-purity-guard] Blocks `import android.*` / `import androidx.*` inside `/domain/` Kotlin files.
 2. [maestro-static-gate] Blocks invalid Maestro YAML filenames, coordinate taps (`point:`), and missing assertions.
 3. [command-safety-guard] Blocks raw `maestro test` CLI calls (enforces `suite-runner.py`) and prompts on destructive git commands.
 4. [multi-device-guard] Blocks un-isolated `./gradlew ... install...` (or `gradle-build.py ... install...`) when 2+ emulators/devices are active without ANDROID_SERIAL.
 5. [worktree-build-guard] Enforces `gradle-build.py` in worktree contexts and blocks `--stop` while a build slot is locked.
+6. [protected-branch-push-guard] Blocks direct `git push` to protected branches (`main`, `master`, `develop`, `release/*`).
 """
 
 from __future__ import annotations
@@ -47,6 +48,44 @@ GRADLE_STOP_SEG_RE = re.compile(
 )
 GRADLE_READ_ONLY_FLAGS = {"--version", "-v", "--help", "-h", "--status"}
 GRADLE_LOCK_DIR = pathlib.Path("/tmp/android_gradle_locks")
+PROTECTED_EXACT_BRANCHES = {"main", "master", "develop"}
+GIT_PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+
+
+def _detect_protected_branch_push(cmd: str) -> str | None:
+    """Return protected branch name if command pushes directly to main/master/develop/release/*."""
+    segments = [seg.strip() for seg in re.split(r"(?:&&|\|\||[;\n|])", cmd) if seg.strip()]
+    for seg in segments:
+        tokens = seg.split()
+        # Strip leading env assignments (e.g. GIT_SSH_COMMAND=... git push ...)
+        while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+            tokens.pop(0)
+        if len(tokens) < 3 or tokens[0] != "git" or tokens[1] != "push":
+            continue
+        if "--dry-run" in tokens or "-n" in tokens:
+            continue
+
+        positionals: list[str] = []
+        i = 2
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok in GIT_PUSH_OPTS_WITH_VALUE:
+                i += 2
+                continue
+            if tok.startswith("-"):
+                i += 1
+                continue
+            positionals.append(tok)
+            i += 1
+
+        # positionals[0] is the remote (e.g. origin); positionals[1:] are refspecs
+        for refspec in positionals[1:]:
+            dst = refspec.split(":")[-1].lstrip("+").strip()
+            if dst.startswith("refs/heads/"):
+                dst = dst[len("refs/heads/") :]
+            if dst in PROTECTED_EXACT_BRANCHES or dst.startswith("release/"):
+                return dst
+    return None
 
 
 _PROTOCOL = "antigravity"
@@ -368,7 +407,16 @@ def check_run_command(args: dict, hook_data: dict) -> None:
                 "Requires explicit user confirmation unless requested in prompt.",
             )
 
-    # 3c. Force user confirmation on destructive git / adb commands
+    # 3c. Block direct `git push` to protected branches (`main`, `master`, `develop`, `release/*`)
+    protected_dst = _detect_protected_branch_push(cmd)
+    if protected_dst:
+        reply(
+            "deny",
+            f"[protected-branch-push-guard] Direct push to protected branch '{protected_dst}' is blocked. "
+            "Push to a scoped feature/bugfix branch (e.g. `git push -u origin bugfix/TICKET-slug`) and open a Merge Request.",
+        )
+
+    # 3d. Force user confirmation on destructive git / adb commands
     match = DESTRUCTIVE_CMD_RE.search(cmd)
     if match:
         reply(

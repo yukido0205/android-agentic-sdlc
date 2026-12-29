@@ -249,6 +249,28 @@ class TestPreToolGuard(unittest.TestCase):
         self.assertEqual(rc2, 0)
         self.assertEqual(out2["hookSpecificOutput"]["permissionDecision"], "allow")
 
+    # --- 4b. Protected Branch Push Guard ---
+    def test_protected_branch_push_blocked_while_feature_branches_allowed(self):
+        for blocked_cmd in (
+            "git push origin main",
+            "git push -u origin develop",
+            "git push origin HEAD:release/2.4.0",
+            "git push origin bugfix/APP-1:refs/heads/master",
+        ):
+            rc, out = run_hook({"tool_name": "Bash", "tool_input": {"command": blocked_cmd}})
+            self.assertEqual(rc, 0, msg=blocked_cmd)
+            self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", msg=blocked_cmd)
+            self.assertIn("[protected-branch-push-guard]", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+        for allowed_cmd in (
+            "git push -u origin bugfix/APP-8092-main-screen",
+            "git push -u origin feat/APP-105-release-notes",
+            "git push --dry-run origin main",
+        ):
+            rc, out = run_hook({"tool_name": "Bash", "tool_input": {"command": allowed_cmd}})
+            self.assertEqual(rc, 0, msg=allowed_cmd)
+            self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "allow", msg=allowed_cmd)
+
     # --- 5. Fail-open & Unrelated Tools ---
     def test_malformed_stdin_fails_open_and_unknown_tool_allowed(self):
         rc1, out1 = run_hook("not-valid-json")

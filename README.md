@@ -105,6 +105,13 @@ Three lightweight scripts keep parallel runs isolated:
 /flow-queue PAY-101 (bug: crash on rotate), APP-105 (task: add date filter)
 ```
 
+### Dual-Mode Jira & MR Watchers (`work-hours` & `after-hours`)
+
+Pin a single Coordinator session in the morning (`/watch-jira start`) or run `scripts/watch-daemon.py` in the background at **0 LLM tokens while idle**:
+
+* **`work-hours` (08:30–18:00 Mon–Fri):** Python polls Jira & GitLab/GitHub MRs silently, runs 0-token Stage-1 `git blame` + `BLOCK`/`WARNING`/`INFO` comment classification, and wakes the Coordinator session only when new items arrive — preserving all interactive Human Gates.
+* **`after-hours` (Evenings & Weekends):** Automatically switches to a parallel fresh-session worker pool (`.worktrees/<TICKET>`), selects the best option matching requirements (or drafts a blame-backed Jira re-assignment), verifies with Unit Tests + Linter + `code-reviewer` + `qc-tester` (`--headless`), opens a **Draft MR**, and writes a 2-tier **Morning Digest** (`plans/_overnight/YYYY-MM-DD/INDEX.md` + per-item detail files) for 5-minute morning review.
+
 ---
 
 ## Quick Start
@@ -168,6 +175,8 @@ Full syntax, arguments, and flags are documented in [`docs/COMMANDS.md`](./docs/
 | **Flow** | `/flow-bug` | End-to-end bug workflow (*Diagnose* $\to$ *Repro* $\to$ *Fix* $\to$ *Verify*) with 3 approval gates. |
 | **Flow** | `/flow-task` | Standalone sprint task workflow without an upfront contract file. |
 | **Flow** | `/flow-queue` | Runs multiple tickets concurrently in isolated git worktrees with batched approvals. |
+| **Watch** | `/watch-jira` | Watches assigned Jira tickets: 2-stage root-cause + `git blame` re-assign or fix (`work-hours` & `after-hours`). |
+| **Watch** | `/watch-mr` | Creates Draft MRs and triages MR review feedback (`BLOCK` / `WARNING` / `INFO`) with mandatory code Claim Check. |
 | **Ship** | `/ship-mr` | Audits git diffs against test logs and drafts conventional commits + PR descriptions. |
 
 ### Independent Subagents (`agents/`)
