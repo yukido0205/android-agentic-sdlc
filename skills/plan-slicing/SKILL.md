@@ -151,7 +151,7 @@ Run in a **dedicated fresh session** for a single step (`<step-id>`):
 ## References
 
 - `USAGE.md` — Example prompts for each mode in Lean Mode.
-- `assets/PLAN.template.md` — Unified feature & execution plan template.
+- `../plan-feature/assets/PLAN.template.md` — Unified feature & execution plan template (shared with `plan-feature`).
 - `assets/CONTRACT.template.md` — Shared technical contract template.
 - `references/mobile-contracts.md` — Kotlin MVI patterns, fake repositories, mock→real swap.
 - `references/execution-rules.md` — Step size, order, testing, and evidence rules.

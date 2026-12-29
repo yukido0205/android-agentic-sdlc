@@ -76,6 +76,46 @@ class RenderClaudeAgentTests(unittest.TestCase):
             self.assertTrue((tmp_path / "scripts" / "watch-daemon.py").is_symlink())
             self.assertTrue((tmp_path / "scripts" / "watchers" / "digest.py").is_file())
 
+    def test_install_sh_copy_mode_strips_pycache_and_frontmatter_and_duplicates_clean(self) -> None:
+        # 1) Ensure a __pycache__ dummy exists in source, then verify --copy strips all __pycache__ / *.pyc
+        pycache_dir = REPO_ROOT / "skills" / "test-runner" / "scripts" / "__pycache__"
+        pycache_dir.mkdir(parents=True, exist_ok=True)
+        dummy_pyc = pycache_dir / "_install_copy_probe.cpython-311.pyc"
+        dummy_pyc.write_bytes(b"\x00\x01\x02\x03")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                res = subprocess.run(
+                    [str(REPO_ROOT / "install.sh"), "--project", tmp, "--target", "all", "--copy"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 0, msg=res.stderr)
+                tmp_path = pathlib.Path(tmp)
+                copied_pycaches = list(tmp_path.rglob("__pycache__"))
+                copied_pycs = list(tmp_path.rglob("*.pyc"))
+                self.assertEqual(copied_pycaches, [])
+                self.assertEqual(copied_pycs, [])
+        finally:
+            dummy_pyc.unlink(missing_ok=True)
+
+        # 2) Verify all SKILL.md and agents/*.md frontmatter delimiters have zero trailing whitespace
+        md_targets = sorted(list((REPO_ROOT / "skills").rglob("SKILL.md")) + list((REPO_ROOT / "agents").glob("*.md")))
+        self.assertGreaterEqual(len(md_targets), 12)
+        for md in md_targets:
+            lines = md.read_text(encoding="utf-8").splitlines()
+            self.assertGreaterEqual(len(lines), 3, msg=str(md))
+            self.assertEqual(lines[0], "---", msg=f"Trailing whitespace on opening --- in {md}")
+            closing_idx = next((i for i in range(1, min(len(lines), 40)) if lines[i].strip() == "---"), None)
+            self.assertIsNotNone(closing_idx, msg=f"Missing closing --- in {md}")
+            self.assertEqual(lines[closing_idx], "---", msg=f"Trailing whitespace on closing --- in {md}")
+
+        # 3) Verify single canonical copies of PLAN.template.md and extract-acceptance.sh
+        plan_templates = list((REPO_ROOT / "skills").rglob("PLAN.template.md"))
+        extract_scripts = list((REPO_ROOT / "skills").rglob("extract-acceptance.sh"))
+        self.assertEqual(plan_templates, [REPO_ROOT / "skills" / "plan-feature" / "assets" / "PLAN.template.md"])
+        self.assertEqual(extract_scripts, [REPO_ROOT / "skills" / "test-author" / "scripts" / "extract-acceptance.sh"])
+
 
 if __name__ == "__main__":
     unittest.main()

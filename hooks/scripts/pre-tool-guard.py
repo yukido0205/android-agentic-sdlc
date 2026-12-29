@@ -24,10 +24,13 @@ import subprocess
 import sys
 
 _SHARED_SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[2] / "skills" / "test-runner" / "scripts"
-if str(_SHARED_SCRIPTS_DIR) not in sys.path:
+if _SHARED_SCRIPTS_DIR.is_dir() and str(_SHARED_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SHARED_SCRIPTS_DIR))
 
-import session_transcript
+try:
+    import session_transcript
+except ImportError:
+    session_transcript = None  # type: ignore[assignment]
 
 # --- Regex patterns aligned with skills/test-author/scripts/validate-flow.py ---
 ANDROID_IMPORT_RE = re.compile(r"^\s*import\s+android(x)?\.", re.MULTILINE)
@@ -318,19 +321,61 @@ def reply(decision: str, reason: str = "") -> None:
     sys.exit(0)
 
 
+FULL_WRITE_TOOLS = {"write_file", "write_to_file", "Write"}
+FILE_MOD_TOOLS = FULL_WRITE_TOOLS | {
+    "edit_file",
+    "replace_file_content",
+    "multi_replace_file_content",
+    "Edit",
+    "MultiEdit",
+}
+
+
+def _extract_new_text(args: dict) -> str:
+    """Collect all new/replacement text across single-write, single-edit, and multi-edit tool schemas."""
+    parts: list[str] = []
+    for key in ("Content", "CodeContent", "Replacement", "ReplacementContent", "content", "new_string"):
+        val = args.get(key)
+        if isinstance(val, str) and val:
+            parts.append(val)
+
+    # Claude Code `MultiEdit`: `edits: [{"old_string": ..., "new_string": ...}]`
+    edits = args.get("edits")
+    if isinstance(edits, list):
+        for item in edits:
+            if isinstance(item, dict):
+                val = item.get("new_string")
+                if isinstance(val, str) and val:
+                    parts.append(val)
+
+    # Antigravity `edit_file` batch mode: `Edits: [{"Target": ..., "Replacement": ...}]`
+    agy_edits = args.get("Edits")
+    if isinstance(agy_edits, list):
+        for item in agy_edits:
+            if isinstance(item, dict):
+                val = item.get("Replacement")
+                if isinstance(val, str) and val:
+                    parts.append(val)
+
+    # Legacy Antigravity `multi_replace_file_content`: `ReplacementChunks: [{"ReplacementContent": ...}]`
+    chunks = args.get("ReplacementChunks")
+    if isinstance(chunks, list):
+        for item in chunks:
+            if isinstance(item, dict):
+                val = item.get("ReplacementContent")
+                if isinstance(val, str) and val:
+                    parts.append(val)
+
+    return "\n".join(parts)
+
+
 def check_file_modification(tool_name: str, args: dict) -> None:
     raw_path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
     if not raw_path:
         reply("allow")
 
     norm_path = raw_path.replace("\\", "/")
-    new_text = (
-        args.get("Content")
-        or args.get("Replacement")
-        or args.get("content")
-        or args.get("new_string")
-        or ""
-    )
+    new_text = _extract_new_text(args)
 
     # 1. Domain Purity Guard (for `code-domain` skill)
     if norm_path.endswith(".kt") and "/domain/" in norm_path:
@@ -364,8 +409,9 @@ def check_file_modification(tool_name: str, args: dict) -> None:
                     "Use semantic selectors (`id:` or `text:`) instead.",
                 )
 
-            # 2c. On full file write (`write_file` / `Write`), require at least 1 assertion in non-helper flows
-            if tool_name in ("write_file", "Write") and not is_helper and new_text.strip():
+            # 2c. On full file write (not append), require at least 1 assertion in non-helper flows
+            is_append = bool(args.get("Append") or args.get("append"))
+            if tool_name in FULL_WRITE_TOOLS and not is_append and not is_helper and new_text.strip():
                 if not ASSERTION_RE.search(new_text):
                     reply(
                         "deny",
@@ -377,15 +423,13 @@ def check_file_modification(tool_name: str, args: dict) -> None:
     reply("allow")
 
 
-def _detect_transcript_path(hook_data: dict) -> tuple[str | None, str]:
-    """Locates the active session transcript for Claude Code or Antigravity."""
-    path, fmt, _ = session_transcript.detect_transcript(explicit_path=hook_data.get("transcript_path"))
-    return path, fmt
-
-
 def _user_requested_headless(hook_data: dict) -> bool | None:
     """Returns True if the user's latest prompt explicitly requested --headless / --no-terminal,
     False if the user prompt did not request it, or None if transcript could not be read."""
+    if os.environ.get("SUITE_RUNNER_ALLOW_HEADLESS") == "1":
+        return True
+    if session_transcript is None:
+        return None
     return session_transcript.user_requested_headless(
         USER_HEADLESS_INTENT_RE,
         explicit_path=hook_data.get("transcript_path"),
@@ -603,7 +647,7 @@ def main() -> None:
     tool_name = tool_call.get("name") or data.get("tool_name") or ""
     args = tool_call.get("args") or data.get("tool_input") or {}
 
-    if tool_name in ("write_file", "edit_file", "Write", "Edit", "MultiEdit"):
+    if tool_name in FILE_MOD_TOOLS:
         check_file_modification(tool_name, args)
     elif tool_name in ("run_command", "Bash"):
         check_run_command(args, data)

@@ -347,6 +347,141 @@ class TestPreToolGuard(unittest.TestCase):
         self.assertEqual(rc2, 0)
         self.assertEqual(out2["hookSpecificOutput"]["permissionDecision"], "allow")
 
+    def test_multiedit_batch_edits_and_legacy_file_tools_enforced(self):
+        # 1) Claude MultiEdit with prohibited Android import in second chunk
+        rc1, out1 = run_hook(
+            {
+                "tool_name": "MultiEdit",
+                "tool_input": {
+                    "file_path": "feature/pay/domain/PayUseCase.kt",
+                    "edits": [
+                        {"old_string": "val a = 1", "new_string": "val a = 2"},
+                        {"old_string": "class PayUseCase", "new_string": "import android.os.Bundle\nclass PayUseCase"},
+                    ],
+                },
+            }
+        )
+        self.assertEqual(rc1, 0)
+        self.assertEqual(out1["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("[domain-purity-guard]", out1["hookSpecificOutput"]["permissionDecisionReason"])
+
+        # 2) Antigravity edit_file batch Edits with coordinate tap in second chunk
+        rc2, out2 = run_hook(
+            {
+                "toolCall": {
+                    "name": "edit_file",
+                    "args": {
+                        "Path": ".maestro/APP-101/ac-01-pay.yaml",
+                        "Edits": [
+                            {"Target": "tapOn: 'Old'", "Replacement": "tapOn: 'New'"},
+                            {"Target": "tapOn: 'Next'", "Replacement": "tapOn:\n    point: 200, 450"},
+                        ],
+                    },
+                }
+            }
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(out2["decision"], "deny")
+        self.assertIn("Hardcoded coordinate tap", out2["reason"])
+
+        # 3) Legacy write_to_file / replace_file_content / multi_replace_file_content
+        rc3, out3 = run_hook(
+            {
+                "toolCall": {
+                    "name": "write_to_file",
+                    "args": {
+                        "TargetFile": "app/src/main/java/com/app/domain/OrderRule.kt",
+                        "CodeContent": "import androidx.compose.ui.Modifier\n",
+                    },
+                }
+            }
+        )
+        self.assertEqual(rc3, 0)
+        self.assertEqual(out3["decision"], "deny")
+
+        rc3b, out3b = run_hook(
+            {
+                "toolCall": {
+                    "name": "replace_file_content",
+                    "args": {
+                        "TargetFile": "app/src/main/java/com/app/domain/OrderRule.kt",
+                        "ReplacementContent": "import android.content.Intent\n",
+                    },
+                }
+            }
+        )
+        self.assertEqual(rc3b, 0)
+        self.assertEqual(out3b["decision"], "deny")
+        self.assertIn("[domain-purity-guard]", out3b["reason"])
+
+        rc4, out4 = run_hook(
+            {
+                "toolCall": {
+                    "name": "multi_replace_file_content",
+                    "args": {
+                        "TargetFile": ".maestro/APP-101/ac-02-pay.yaml",
+                        "ReplacementChunks": [{"ReplacementContent": "- tapOn:\n    point: 50, 80\n"}],
+                    },
+                }
+            }
+        )
+        self.assertEqual(rc4, 0)
+        self.assertEqual(out4["decision"], "deny")
+
+        # 4) write_file with Append=True does not falsely reject partial appended lines
+        rc5, out5 = run_hook(
+            {
+                "toolCall": {
+                    "name": "write_file",
+                    "args": {
+                        "Path": ".maestro/APP-101/ac-01-pay.yaml",
+                        "Append": True,
+                        "Content": "- tapOn: 'Confirm'\n",
+                    },
+                }
+            }
+        )
+        self.assertEqual(rc5, 0)
+        self.assertEqual(out5["decision"], "allow")
+
+    def test_standalone_copy_without_session_transcript_fails_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            isolated_hook = pathlib.Path(tmp) / "hooks" / "scripts" / "pre-tool-guard.py"
+            isolated_hook.parent.mkdir(parents=True)
+            isolated_hook.write_text(HOOK_SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+
+            # Normal command succeeds cleanly with exit 0 (no ModuleNotFoundError)
+            proc1 = subprocess.run(
+                [sys.executable, str(isolated_hook)],
+                input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo ok"}}),
+                capture_output=True,
+                text=True,
+                cwd=tmp,
+                timeout=5,
+            )
+            self.assertEqual(proc1.returncode, 0, msg=proc1.stderr)
+            self.assertEqual(json.loads(proc1.stdout)["hookSpecificOutput"]["permissionDecision"], "allow")
+
+            # Headless suite-runner without session_transcript degrades safely to 'ask' instead of crashing
+            env = os.environ.copy()
+            env["SUITE_RUNNER_ALLOW_HEADLESS"] = "0"
+            proc2 = subprocess.run(
+                [sys.executable, str(isolated_hook)],
+                input=json.dumps(
+                    {
+                        "tool_name": "Bash",
+                        "tool_input": {"command": "python3 suite-runner.py .maestro/APP-1/ --headless"},
+                    }
+                ),
+                capture_output=True,
+                text=True,
+                env=env,
+                cwd=tmp,
+                timeout=5,
+            )
+            self.assertEqual(proc2.returncode, 0, msg=proc2.stderr)
+            self.assertEqual(json.loads(proc2.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
+
 
 if __name__ == "__main__":
     unittest.main()

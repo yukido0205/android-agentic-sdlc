@@ -1,10 +1,10 @@
----  
-name: guard-blast  
-description: Analyzes PRD/design delta or bug fix blast radius, establishes strict allowlists, and derives high-signal regression test matrices to prevent regressions and context drift.  
-version: 2.0.0  
+---
+name: guard-blast
+description: Analyzes PRD/design delta or bug fix blast radius, establishes strict allowlists, and derives high-signal regression test matrices to prevent regressions and context drift.
+version: 2.0.0
 tags: [guard-blast, blast-radius, regression-testing, bug-fixing, scope-control]
----  
-  
+---
+
 # Guard Blast & Regression Guard
 
 Acts as a defensive guardrail against AI hallucination, unwarranted refactoring, and regression bugs. Operates in two distinct modes:
