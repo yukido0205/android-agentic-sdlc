@@ -34,7 +34,10 @@ _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 
-import session_transcript
+try:
+    import session_transcript
+except ImportError:
+    session_transcript = None  # type: ignore[assignment]
 
 # Android SDK & Maestro path resolution (respects ANDROID_HOME / ANDROID_SDK_ROOT with macOS/Linux fallbacks)
 SDK_ROOT = (
@@ -1785,6 +1788,10 @@ def _launch_and_wait_terminal(
 def _user_requested_headless():
     """Returns True if the user's latest chat prompt explicitly requested --headless / --no-terminal,
     False if the user prompt did not request it, or None if no session transcript is active."""
+    if os.environ.get("SUITE_RUNNER_ALLOW_HEADLESS") == "1":
+        return True
+    if session_transcript is None:
+        return None
     try:
         return session_transcript.user_requested_headless(USER_HEADLESS_INTENT_RE)
     except Exception:
