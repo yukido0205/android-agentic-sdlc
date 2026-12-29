@@ -271,6 +271,72 @@ class TestPreToolGuard(unittest.TestCase):
             self.assertEqual(rc, 0, msg=allowed_cmd)
             self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "allow", msg=allowed_cmd)
 
+        # Bare `git push`, `git push origin`, `git push origin HEAD`, `git -C <dir> push`, and `--all`
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "sample repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.email", "ci@example.com"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "CI"], cwd=repo, check=True)
+            (repo / "README.md").write_text("hi\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+
+            # Checked out on `main`: implicit pushes, subshells, trailing-colon refspecs, and HEAD/@ pushes must be denied
+            for implicit_blocked in (
+                "git push",
+                "git push origin",
+                "git push -u origin",
+                "git push origin HEAD",
+                "git push origin @",
+                "git push origin :",
+                "git push origin +:",
+                "git push origin main:",
+                "git push origin HEAD:",
+                "(git push origin main)",
+                "git push --all origin",
+            ):
+                rc, out = run_hook({"tool_name": "Bash", "tool_input": {"command": implicit_blocked}}, cwd=repo)
+                self.assertEqual(rc, 0, msg=implicit_blocked)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", msg=implicit_blocked)
+
+            # `git -C`, `git --git-dir`, `cd --`, and subshell `(cd "<repo>" && git push)` from parent dir
+            for cross_dir_cmd in (
+                f'git -C "{repo}" push',
+                f'git --git-dir="{repo / ".git"}" push',
+                f'cd "{repo}" && git push origin',
+                f'cd -P -- "{repo}" && git push',
+                f'(cd "{repo}" && git push)',
+                f'(cd "{repo}" && git push origin main)',
+            ):
+                rc, out = run_hook({"tool_name": "Bash", "tool_input": {"command": cross_dir_cmd}}, cwd=tmp)
+                self.assertEqual(rc, 0, msg=cross_dir_cmd)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", msg=cross_dir_cmd)
+
+            # Tag-only push, dry-run, and pushing main to a new feature branch are allowed even while on `main`
+            for safe_on_main in ("git push origin --tags", "git push --dry-run", "git push origin main:feat/new-branch"):
+                rc, out = run_hook({"tool_name": "Bash", "tool_input": {"command": safe_on_main}}, cwd=repo)
+                self.assertEqual(rc, 0, msg=safe_on_main)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "allow", msg=safe_on_main)
+
+            # Switch to feature branch: bare `git push`, `HEAD:`, and subshell push are allowed (while `:` still blocks if local `main` exists)
+            subprocess.run(["git", "checkout", "-q", "-b", "feat/PAY-101-checkout"], cwd=repo, check=True)
+            for feat_allowed in ("git push", "git push origin", "git push -u origin HEAD", "git push origin HEAD:"):
+                rc, out = run_hook({"tool_name": "Bash", "tool_input": {"command": feat_allowed}}, cwd=repo)
+                self.assertEqual(rc, 0, msg=feat_allowed)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "allow", msg=feat_allowed)
+
+            # Subshell CWD pops back after `(cd ...)` closes
+            feat_repo = pathlib.Path(tmp) / "feat repo"
+            feat_repo.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "feat/safe"], cwd=feat_repo, check=True)
+            rc_sub, out_sub = run_hook(
+                {"tool_name": "Bash", "tool_input": {"command": f'(cd "{repo}" && git status) && git push origin HEAD'}},
+                cwd=feat_repo,
+            )
+            self.assertEqual(rc_sub, 0)
+            self.assertEqual(out_sub["hookSpecificOutput"]["permissionDecision"], "allow")
+
     # --- 5. Fail-open & Unrelated Tools ---
     def test_malformed_stdin_fails_open_and_unknown_tool_allowed(self):
         rc1, out1 = run_hook("not-valid-json")
