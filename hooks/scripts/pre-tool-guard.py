@@ -13,9 +13,7 @@ Enforces 6 hard rules before a tool executes:
 
 from __future__ import annotations
 
-import datetime as dt
 import fcntl
-import glob
 import json
 import os
 import pathlib
@@ -23,6 +21,12 @@ import re
 import shutil
 import subprocess
 import sys
+
+_SHARED_SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[2] / "skills" / "test-runner" / "scripts"
+if str(_SHARED_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SHARED_SCRIPTS_DIR))
+
+import session_transcript
 
 # --- Regex patterns aligned with skills/test-author/scripts/validate-flow.py ---
 ANDROID_IMPORT_RE = re.compile(r"^\s*import\s+android(x)?\.", re.MULTILINE)
@@ -190,95 +194,17 @@ def check_file_modification(tool_name: str, args: dict) -> None:
 
 def _detect_transcript_path(hook_data: dict) -> tuple[str | None, str]:
     """Locates the active session transcript for Claude Code or Antigravity."""
-    t_path = hook_data.get("transcript_path") or os.environ.get("CLAUDE_TRANSCRIPT_PATH")
-    if t_path and os.path.isfile(t_path):
-        return t_path, "claude"
-
-    if os.environ.get("CLAUDECODE") == "1":
-        proj = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()))
-        for env_key in ("CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID"):
-            sid = os.environ.get(env_key)
-            if sid:
-                cand = os.path.join(proj, f"{sid}.jsonl")
-                if os.path.isfile(cand):
-                    return cand, "claude"
-        files = glob.glob(proj + "/*.jsonl")
-        if files:
-            return max(files, key=os.path.getmtime), "claude"
-
-    conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
-    app_dir = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", os.path.expanduser("~/.gemini/antigravity"))
-    if conv_id and app_dir:
-        cand = os.path.join(app_dir, "brain", conv_id, ".system_generated", "logs", "transcript.jsonl")
-        if os.path.isfile(cand):
-            return cand, "antigravity"
-
-    brain_glob = glob.glob(os.path.expanduser("~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl"))
-    if brain_glob:
-        newest = max(brain_glob, key=os.path.getmtime)
-        if (dt.datetime.now().timestamp() - os.path.getmtime(newest)) / 60.0 < 30:
-            return newest, "antigravity"
-
-    proj = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()))
-    files = glob.glob(proj + "/*.jsonl")
-    if files:
-        return max(files, key=os.path.getmtime), "claude"
-
-    return None, "unknown"
+    path, fmt, _ = session_transcript.detect_transcript(explicit_path=hook_data.get("transcript_path"))
+    return path, fmt
 
 
 def _user_requested_headless(hook_data: dict) -> bool | None:
     """Returns True if the user's latest prompt explicitly requested --headless / --no-terminal,
     False if the user prompt did not request it, or None if transcript could not be read."""
-    if os.environ.get("SUITE_RUNNER_ALLOW_HEADLESS") == "1":
-        return True
-
-    path, fmt = _detect_transcript_path(hook_data)
-    if not path or not os.path.isfile(path):
-        return None
-
-    latest_user_text = ""
-    try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    o = json.loads(line)
-                except Exception:
-                    continue
-                if fmt == "antigravity":
-                    if o.get("type") == "USER_INPUT":
-                        raw = o.get("content") or ""
-                        m = re.search(r"<USER_REQUEST>(.*?)</USER_REQUEST>", raw, re.DOTALL)
-                        latest_user_text = m.group(1).strip() if m else raw.strip()
-                else:
-                    if o.get("type") != "user":
-                        continue
-                    msg = o.get("message") or {}
-                    c = msg.get("content")
-                    text = (
-                        c
-                        if isinstance(c, str)
-                        else " ".join(
-                            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                    ).strip()
-                    if not text:
-                        continue
-                    if text.startswith("Base directory for this skill"):
-                        m_arg = re.search(r"^ARGUMENTS:\s*(.+)$", text, re.MULTILINE)
-                        if m_arg:
-                            latest_user_text = f"{latest_user_text} {m_arg.group(1)}".strip()
-                        continue
-                    if not o.get("isMeta") and (
-                        "<command-name>" in text or "<command-message>" in text or not text.startswith("<")
-                    ):
-                        latest_user_text = text
-    except Exception:
-        return None
-
-    if not latest_user_text:
-        return None
-    return bool(USER_HEADLESS_INTENT_RE.search(latest_user_text))
+    return session_transcript.user_requested_headless(
+        USER_HEADLESS_INTENT_RE,
+        explicit_path=hook_data.get("transcript_path"),
+    )
 
 
 def _count_active_devices() -> int:

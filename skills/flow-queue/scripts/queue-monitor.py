@@ -219,6 +219,57 @@ def render_dashboard(repo_root: Path) -> str:
     return "\n".join(out)
 
 
+KNOWN_INIT_TYPES = {"bug", "bugfix", "fix", "hotfix", "task", "feat", "feature", "slice"}
+
+
+def parse_init_spec(spec: str) -> tuple[str, list[str]]:
+    """Parse `--init` token into `(ticket, extra_init_worktree_args)`.
+
+    Accepted forms:
+      - `PAY-101`                         -> `('PAY-101', [])`
+      - `bug:PAY-101` or `PAY-101:bug`    -> `('PAY-101', ['--type', 'bug'])`
+      - `bug:PAY-101:checkout-crash`      -> `('PAY-101', ['--type', 'bug', '--slug', 'checkout-crash'])`
+      - `PAY-101:bug:checkout-crash`      -> `('PAY-101', ['--type', 'bug', '--slug', 'checkout-crash'])`
+      - `PAY-101=bugfix/PAY-101-crash`    -> `('PAY-101', ['-b', 'bugfix/PAY-101-crash'])`
+    """
+    raw = spec.strip()
+    if "=" in raw:
+        ticket, custom_branch = raw.split("=", 1)
+        ticket = ticket.strip()
+        custom_branch = custom_branch.strip()
+        if not ticket or not custom_branch:
+            raise ValueError(f"Invalid --init spec '{spec}' (expected TICKET=BRANCH)")
+        return ticket, ["-b", custom_branch]
+
+    parts = [p.strip() for p in raw.split(":")]
+    if len(parts) == 1:
+        if not parts[0]:
+            raise ValueError("Empty ticket identifier in --init")
+        return parts[0], []
+
+    if parts[0].lower() in KNOWN_INIT_TYPES:
+        kind = parts[0].lower()
+        ticket = parts[1]
+        slug = ":".join(parts[2:]).strip() if len(parts) > 2 else ""
+    elif parts[1].lower() in KNOWN_INIT_TYPES:
+        ticket = parts[0]
+        kind = parts[1].lower()
+        slug = ":".join(parts[2:]).strip() if len(parts) > 2 else ""
+    else:
+        ticket = parts[0]
+        kind = ""
+        slug = ":".join(parts[1:]).strip()
+
+    if not ticket:
+        raise ValueError(f"Missing ticket ID in --init spec '{spec}'")
+    extra: list[str] = []
+    if kind:
+        extra.extend(["--type", kind])
+    if slug:
+        extra.extend(["--slug", slug])
+    return ticket, extra
+
+
 def _find_init_script(repo_root: Path) -> Path | None:
     cands = [
         repo_root / "scripts" / "init_worktree.py",
@@ -231,7 +282,13 @@ def _find_init_script(repo_root: Path) -> Path | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Worktree initializer and one-shot status helper for /flow-queue")
-    parser.add_argument("--init", nargs="+", metavar="TICKET", help="Initialize isolated worktrees for tickets")
+    parser.add_argument(
+        "--init",
+        nargs="+",
+        metavar="SPEC",
+        help="Initialize isolated worktrees (e.g. bug:PAY-101:crash task:APP-105:voucher or PAY-101)",
+    )
+    parser.add_argument("--from-ref", dest="from_ref", default="", help="Optional base branch/commit passed to init_worktree.py")
     parser.add_argument("--once", action="store_true", help="Print status snapshot once and exit")
     args = parser.parse_args()
 
@@ -240,9 +297,16 @@ def main() -> None:
         init_py = _find_init_script(repo_root)
         if not init_py:
             sys.exit("❌ Missing init_worktree.py in repo/scripts or installed skill root")
-        for t in args.init:
-            if subprocess.run([sys.executable, str(init_py), t], cwd=repo_root).returncode != 0:
-                sys.exit(f"❌ Failed initializing worktree for {t}")
+        for raw_spec in args.init:
+            try:
+                ticket, extra_args = parse_init_spec(raw_spec)
+            except ValueError as exc:
+                sys.exit(f"❌ {exc}")
+            cmd = [sys.executable, str(init_py), ticket, *extra_args]
+            if args.from_ref:
+                cmd.extend(["--from-ref", args.from_ref])
+            if subprocess.run(cmd, cwd=repo_root).returncode != 0:
+                sys.exit(f"❌ Failed initializing worktree for {ticket}")
 
     print(render_dashboard(repo_root))
 
