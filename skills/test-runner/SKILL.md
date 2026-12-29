@@ -107,7 +107,7 @@ Measured on a real run: 91% of all input was the session's **earlier work re-rea
 from an empty session, and make fewer calls. Output size matters far less.
 
 1. **Prefer a fresh session.** In an old one every call re-reads its history; `token-usage.py start` (§0) warns, and the run goes on.
-2. **Never read a plan, PRD or Figma page whole.** Lines: `scripts/extract-acceptance.sh`. PRD: grep the `§` a line cites. Figma: cache first, then one frame node (see `references/design-spec.md`).
+2. **Never read a plan, PRD or Figma page whole.** Lines: `skills/test-author/scripts/extract-acceptance.sh`. PRD: grep the `§` a line cites. Figma: cache first, then one frame node (see `references/design-spec.md`).
 3. **Do not author flows blindly from source code.** For new ACs without frozen flows, use `/test-author` (Prove-First via Maestro MCP `inspect_screen` once per new screen + batched `run` → freeze YAML). Only fall back to `extract-selectors.py` / `Grep` when MCP is unavailable or a view lacks runtime IDs.
 4. **No full-screen images, ever.** Not `take_screenshot`, not `adb screencap` + `Read`. The only image allowed is `device.py crop <id>` of a node on a ✗ row.
 5. **One shell call per screen-state change.** Chain every `adb` command a state needs (`am start`, `input`, `logcat | grep`) into a single Bash call.
@@ -155,7 +155,7 @@ one the account lacks), do not patch anything on your own. Collect every such li
 ## 1 · Lines
 
 ```bash
-skills/test-runner/scripts/extract-acceptance.sh <step-file>
+skills/test-author/scripts/extract-acceptance.sh <step-file>
 ```
 For each `AC-n`, classify once: **behavior**, **design**, or **not on device** (pure rule, time zone, process death, backend).
 

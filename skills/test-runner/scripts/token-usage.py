@@ -20,21 +20,30 @@ _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 
-import session_transcript
+try:
+    import session_transcript
+except ImportError:
+    session_transcript = None  # type: ignore[assignment]
 
 MARK = ".maestro/.run/token-start.json"  # outside app/build, so `./gradlew clean` cannot delete it mid-run
 
 
 def detect_transcript():
     """Detects whether running inside Antigravity or Claude Code, returning (path, format, warning)."""
+    if session_transcript is None:
+        return None, "unknown", None
     return session_transcript.detect_transcript()
 
 
 def claude_transcript():
+    if session_transcript is None:
+        return None, "unknown", None
     return session_transcript.claude_transcript()
 
 
 def time_diff_minutes(path):
+    if session_transcript is None:
+        return 999999
     return session_transcript.time_diff_minutes(path)
 
 
@@ -152,6 +161,8 @@ def subagent_calls(main_path, since, fmt, until=None):
         return []
     result = []
     if fmt == "antigravity":
+        if session_transcript is None:
+            return []
         for agent_name, sf in session_transcript.discover_antigravity_subagents(main_path):
             sc = calls(sf, since, "antigravity", until)
             if sc:
