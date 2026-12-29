@@ -36,11 +36,11 @@ Extract each ticket ID and brief from the user's prompt. Classify into:
 
 ## Step 2 — Provision Worktrees
 
-Run **one single shell command** from repo root:
+Run **one single shell command** from repo root, passing each ticket's Step 1 classification (`bug`, `task`, or `slice`) and optional short kebab-case `<slug>` so `init_worktree.py` creates the exact `bugfix/<TICKET>-<slug>` or `feat/<TICKET>-<slug>` branch upfront:
 ```bash
-python3 skills/flow-queue/scripts/queue-monitor.py --init <TICKET_1> <TICKET_2> ...
+python3 skills/flow-queue/scripts/queue-monitor.py --init bug:<TICKET_1>:<slug> task:<TICKET_2>:<slug> ...
 ```
-This creates `.worktrees/<TICKET>` (`<0.2s` each) and symlinks Android SDK/keystores/skills without dirtying `gradle.properties`.
+This creates `.worktrees/<TICKET>` (`<0.2s` each) on the standardized branch and symlinks Android SDK/keystores/skills without dirtying `gradle.properties`.
 
 ---
 
