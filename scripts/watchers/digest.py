@@ -90,11 +90,11 @@ def rebuild_index(digest_dir: Path) -> Path:
             "",
             "## 1. Executive Summary",
             "",
-            "| Item | Kind | Outcome | Verification | Draft MR | Morning Action | Detail |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            "| Item | Kind | Outcome | Verification | Draft MR | Session | Morning Action | Detail |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ]
         if not items:
-            lines.append("| *(none)* | - | - | - | - | - | - |")
+            lines.append("| *(none)* | - | - | - | - | - | - | - |")
         for it in items:
             item_id = str(it.get("id") or "?")
             kind = str(it.get("kind") or "?").upper()
@@ -102,11 +102,18 @@ def rebuild_index(digest_dir: Path) -> Path:
             verif = str(it.get("verification") or "-")
             mr_url = str(it.get("mr_url") or "")
             mr_cell = f"[Draft MR]({mr_url})" if mr_url else "-"
+            sess_ref = str(it.get("session_ref") or "")
+            if sess_ref.startswith("conversation://"):
+                sess_cell = f"[Open Tab]({sess_ref})"
+            elif sess_ref:
+                sess_cell = f"`{sess_ref}`"
+            else:
+                sess_cell = "-"
             action = str(it.get("morning_action") or "Review only")
             fname = str(it.get("detail_file") or "")
             detail_cell = f"[{fname}](./{fname})" if fname else "-"
             lines.append(
-                f"| `{item_id}` | {kind} | {outcome} | {verif} | {mr_cell} | {action} | {detail_cell} |"
+                f"| `{item_id}` | {kind} | {outcome} | {verif} | {mr_cell} | {sess_cell} | {action} | {detail_cell} |"
             )
 
         if needs_action:
@@ -143,6 +150,8 @@ def write_jira_digest_entry(
     reassign_draft_comment: str = "",
     suggested_assignee: str = "",
     morning_action: str = "Review Draft MR & un-draft if approved",
+    session_ref: str = "",
+    resume_cmd: str = "",
     date_str: str | None = None,
 ) -> tuple[Path, Path]:
     """Write atomic `jira-<TICKET>.md` and rebuild `INDEX.md`."""
@@ -156,6 +165,7 @@ def write_jira_digest_entry(
         "outcome": outcome,
         "verification": verification,
         "mr_url": mr_url,
+        "session_ref": session_ref,
         "morning_action": morning_action,
         "detail_file": detail_name,
     }
@@ -168,6 +178,8 @@ def write_jira_digest_entry(
         f"- **Outcome:** `{outcome}`",
         f"- **Verification:** `{verification}`",
         f"- **Draft MR:** {mr_url or '*(not created)*'}",
+        f"- **Session:** {session_ref or '*(n/a)*'}",
+        f"- **Resume Command:** `{resume_cmd}`" if resume_cmd else "- **Resume Command:** *(n/a)*",
         f"- **Morning Action:** {morning_action}",
         "",
         "## 1. Root Cause & Author Blame",
@@ -241,6 +253,8 @@ def write_mr_digest_entry(
     verification: str = "-",
     comments_triaged: list[dict] | None = None,
     morning_action: str = "Review commits & post drafted replies",
+    session_ref: str = "",
+    resume_cmd: str = "",
     date_str: str | None = None,
 ) -> tuple[Path, Path]:
     """Write atomic `mr-<MR_ID>.md` and rebuild `INDEX.md`."""
@@ -254,6 +268,7 @@ def write_mr_digest_entry(
         "outcome": outcome,
         "verification": verification,
         "mr_url": mr_url,
+        "session_ref": session_ref,
         "morning_action": morning_action,
         "detail_file": detail_name,
     }
@@ -268,6 +283,8 @@ def write_mr_digest_entry(
         f"- **MR Link:** {mr_url or '-'}",
         f"- **Outcome:** `{outcome}`",
         f"- **Verification:** `{verification}`",
+        f"- **Session:** {session_ref or '*(n/a)*'}",
+        f"- **Resume Command:** `{resume_cmd}`" if resume_cmd else "- **Resume Command:** *(n/a)*",
         f"- **Morning Action:** {morning_action}",
         "",
         "## 1. Comment Triage Table (`BLOCK` / `WARNING` / `INFO`)",

@@ -12,6 +12,33 @@ import subprocess
 
 WEEKDAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 VALID_MODES = ("auto", "work-hours", "after-hours")
+VALID_DRIVERS = ("auto", "claude", "antigravity", "custom")
+
+DEFAULT_CLAUDE_AFTER_HOURS_TOOLS = (
+    "Read",
+    "Glob",
+    "Grep",
+    "Edit",
+    "MultiEdit",
+    "Write",
+    "Bash",
+    "Agent",
+    "Task",
+    "mcp__maestro__list_devices",
+    "mcp__maestro__inspect_screen",
+    "mcp__maestro__run",
+    "mcp__maestro__cheat_sheet",
+)
+DEFAULT_CLAUDE_PHASE1_TOOLS = (
+    "Read",
+    "Glob",
+    "Grep",
+    "Edit",
+    "Write",
+    "Bash",
+    "Agent",
+    "Task",
+)
 
 
 def find_repo_root(cwd: Path | None = None) -> Path:
@@ -48,6 +75,8 @@ class ScheduleConfig:
     work_hours: str = "08:30-18:00"
     work_days: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri")
     poll_interval_seconds: int = 180
+    auto_spawn_work_hours: bool = False
+    caffeinate_macos: bool = True
 
 
 @dataclass
@@ -82,7 +111,11 @@ class GitHostConfig:
 
 @dataclass
 class AfterHoursConfig:
+    session_driver: str = "auto"  # auto | claude | antigravity | custom
     agent_cmd: str = "claude -p {prompt}"
+    claude_allowed_tools: tuple[str, ...] = DEFAULT_CLAUDE_AFTER_HOURS_TOOLS
+    claude_phase1_allowed_tools: tuple[str, ...] = DEFAULT_CLAUDE_PHASE1_TOOLS
+    antigravity_model: str = "pro"
     max_concurrent_runs: int = 2
     run_timeout_seconds: int = 1500
     max_attempts_per_item: int = 2
@@ -144,6 +177,8 @@ def load_config(repo_root: Path | None = None, explicit_path: Path | None = None
         work_hours=str(sched_raw.get("work_hours", ScheduleConfig.work_hours)).strip(),
         work_days=work_days or ScheduleConfig.work_days,
         poll_interval_seconds=max(10, int(sched_raw.get("poll_interval_seconds", ScheduleConfig.poll_interval_seconds))),
+        auto_spawn_work_hours=bool(sched_raw.get("auto_spawn_work_hours", ScheduleConfig.auto_spawn_work_hours)),
+        caffeinate_macos=bool(sched_raw.get("caffeinate_macos", ScheduleConfig.caffeinate_macos)),
     )
     jira = JiraConfig(
         base_url_env=str(jira_raw.get("base_url_env", JiraConfig.base_url_env)),
@@ -172,8 +207,18 @@ def load_config(repo_root: Path | None = None, explicit_path: Path | None = None
             if str(b).strip()
         ),
     )
+    driver_val = str(ah_raw.get("session_driver", AfterHoursConfig.session_driver)).strip().lower()
+    if driver_val not in VALID_DRIVERS:
+        driver_val = "auto"
+    ah_tools_raw = ah_raw.get("claude_allowed_tools", DEFAULT_CLAUDE_AFTER_HOURS_TOOLS)
+    p1_tools_raw = ah_raw.get("claude_phase1_allowed_tools", DEFAULT_CLAUDE_PHASE1_TOOLS)
+
     after_hours = AfterHoursConfig(
+        session_driver=driver_val,
         agent_cmd=str(ah_raw.get("agent_cmd", AfterHoursConfig.agent_cmd)),
+        claude_allowed_tools=tuple(str(t).strip() for t in ah_tools_raw if str(t).strip()) or DEFAULT_CLAUDE_AFTER_HOURS_TOOLS,
+        claude_phase1_allowed_tools=tuple(str(t).strip() for t in p1_tools_raw if str(t).strip()) or DEFAULT_CLAUDE_PHASE1_TOOLS,
+        antigravity_model=str(ah_raw.get("antigravity_model", AfterHoursConfig.antigravity_model)).strip(),
         max_concurrent_runs=max(1, min(6, int(ah_raw.get("max_concurrent_runs", AfterHoursConfig.max_concurrent_runs)))),
         run_timeout_seconds=max(60, int(ah_raw.get("run_timeout_seconds", AfterHoursConfig.run_timeout_seconds))),
         max_attempts_per_item=max(1, int(ah_raw.get("max_attempts_per_item", AfterHoursConfig.max_attempts_per_item))),

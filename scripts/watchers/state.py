@@ -17,6 +17,7 @@ from .config import find_repo_root
 LOCAL_EXCLUDE_ENTRIES = (
     ".agents/watcher-state.json",
     ".agents/watcher-state.lock",
+    ".agents/watcher-results/",
     "plans/_overnight/",
 )
 

@@ -230,7 +230,12 @@ Complete syntax, arguments, flags, inputs, outputs, and manual setup paths for a
   ```
 - **CLI Entrypoint (`scripts/watch-jira.py` & `scripts/watch-daemon.py`):**
   ```bash
+  # 24/7 day-to-overnight daemon (auto-attaches macOS caffeinate; auto-detects Claude Code or Antigravity)
+  python3 scripts/watch-daemon.py --daemon --auto-spawn
+
+  # 0-token blocking wakeup inside a pinned Coordinator session
   python3 scripts/watch-daemon.py --wait-for-event --interval 180
+
   python3 scripts/watch-jira.py --once --mode after-hours --dry-run
   python3 scripts/watch-jira.py --apply-reassign APP-8092 --assignee "<account_id>" --comment-from-digest plans/_overnight/2026-12-29/jira-APP-8092.md
   ```
@@ -286,10 +291,17 @@ Runs natively in `<20ms` before `write_file`, `edit_file`, or `run_command`:
 Set environment variables `JIRA_BASE_URL`, `JIRA_EMAIL` (Jira Cloud), `JIRA_API_TOKEN`, and `GITLAB_TOKEN` / `GITHUB_TOKEN` (or authenticate `glab` / `gh` CLI), and optionally customize `.agents/watcher-config.json`:
 ```json
 {
-  "schedule": { "work_hours": "08:30-18:00", "work_days": ["mon", "tue", "wed", "thu", "fri"], "poll_interval_seconds": 180 },
+  "schedule": {
+    "work_hours": "08:30-18:00",
+    "work_days": ["mon", "tue", "wed", "thu", "fri"],
+    "poll_interval_seconds": 180,
+    "auto_spawn_work_hours": true,
+    "caffeinate_macos": true
+  },
   "git_host": { "provider": "auto", "target_branch": "develop" },
   "after_hours": {
-    "agent_cmd": "claude -p {prompt}",
+    "session_driver": "auto",
+    "antigravity_model": "pro",
     "max_concurrent_runs": 2,
     "auto_create_draft_mr": true,
     "allow_jira_reassign": false,

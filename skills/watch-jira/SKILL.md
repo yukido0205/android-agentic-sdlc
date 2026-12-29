@@ -15,12 +15,14 @@ Orchestrate assigned Jira tickets across **`work-hours`** (Human-in-the-Loop Gat
 
 ## Subcommands
 
-- **`/watch-jira start` (Pinned Coordinator Session — 0 Polling Tokens):**
-  1. Launch `python3 scripts/watch-daemon.py --wait-for-event --json` as a **background command** (`IsDaemon: false`, `WaitMsBeforeAsync: 1000`), then **stop calling tools** and wait for the host wakeup notification.
-  2. While idle, Python polls Jira + MR at **0 LLM tokens** (and automatically switches to the Parallel Headless Worker Pool overnight during `after-hours`).
-  3. On wakeup:
-     - **`MORNING_DIGEST_READY`**: Read **only** `plans/_overnight/<YYYY-MM-DD>/INDEX.md` first (≤ 50 lines), present the summary table & 5-minute checklist, and open individual `jira-<TICKET>.md` / `mr-<ID>.md` files only when the user asks or approves an action.
-     - **`WATCHER_WORK_HOURS_EVENTS`**: Keep the main Coordinator context clean — dispatch isolated sub-agents into `.worktrees/<TICKET>` for Phase 1 triage (or invoke `/flow-queue` when ≥ 2 Jira tickets arrive together), present one batched Gate table, and re-arm `--wait-for-event` after handling.
+- **`/watch-jira start` (Pinned 24/7 Watcher — Works on Both Claude Code & Antigravity):**
+  - **Recommended for 24/7 Overnight Machines (Claude Code or Antigravity Terminal/tmux):**
+    Run `python3 scripts/watch-daemon.py --daemon --auto-spawn` in a dedicated terminal pane (auto-attaches macOS `caffeinate -i -w <pid>` so the Mac & emulators never idle-sleep):
+    - **`work-hours`:** 0 tokens while idle; when a ticket/MR arrives, automatically spawns a fresh Phase-1 session (Claude `claude -p --output-format json` stopping at Gate 1 → prints `cd .worktrees/<TICKET> && claude --resume <session_id>`, or Antigravity `CreateConversation` → creates sidebar tab `conversation://<id>`).
+    - **`after-hours`:** Automatically switches to the Parallel Worker Pool (`max_concurrent_runs: 2`), strips `CLAUDECODE=1` to avoid nested-session blocks, runs Best-Option → Verify → Draft MR, and writes `claude --resume <id>` / `conversation://<id>` into `plans/_overnight/<YYYY-MM-DD>/INDEX.md`.
+  - **Inside an Active Chat Session:**
+    1. On **Antigravity**: launch `python3 scripts/watch-daemon.py --wait-for-event --json` as a background command (`IsDaemon: false`, `WaitMsBeforeAsync: 1000`) and stop calling tools; the host wakes the chat when an event or `MORNING_DIGEST_READY` arrives.
+    2. On **Claude Code Interactive REPL**: either use Claude Code's native `/loop 3m /watch-jira once` inside chat, or start `python3 scripts/watch-daemon.py --daemon --auto-spawn` in background/tmux for seamless day-to-night autonomy.
 - **`/watch-jira once`**: Run `python3 scripts/watch-jira.py --once --json` and triage any newly assigned tickets in the current mode.
 - **`/watch-jira <TICKET> [--mode auto|work-hours|after-hours]`**: Triage and handle a specific ticket.
 - **`/watch-jira digest`**: Print `python3 scripts/watch-jira.py --digest` (`INDEX.md`) and help apply approved morning actions.

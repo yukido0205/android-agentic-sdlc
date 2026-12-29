@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +11,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from watchers.config import WatcherConfig
 from watchers.digest import find_latest_digest_index, write_jira_digest_entry, write_mr_digest_entry
+from watchers.dispatcher import parse_claude_cli_output, resolve_session_driver, spawn_agent_session
 from watchers.providers import GitHubClient, GitLabClient, JiraClient, parse_git_remote
 from watchers.state import WatcherStateStore
 
@@ -273,6 +275,120 @@ class WatcherProvidersDigestAndDaemonTests(unittest.TestCase):
             self.assertTrue(should_wake_morning)
             self.assertEqual(payload_morning["event"], "MORNING_DIGEST_READY")
             self.assertIn("`APP-500`", payload_morning["index_markdown"])
+
+    def test_claude_driver_strips_nested_env_passes_allowed_tools_and_captures_session_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp).resolve()
+            fake_claude = tmp_dir / "claude"
+            fake_claude.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "if os.environ.get('CLAUDECODE') == '1':\n"
+                "    sys.stderr.write('Nested CLAUDECODE=1 leaked!')\n"
+                "    sys.exit(2)\n"
+                "assert '--output-format' in sys.argv and 'json' in sys.argv\n"
+                "assert '--allowedTools' in sys.argv\n"
+                "tools_arg = sys.argv[sys.argv.index('--allowedTools') + 1]\n"
+                "assert 'Edit' in tools_arg and 'Bash' in tools_arg\n"
+                "assert os.environ.get('SUITE_RUNNER_ALLOW_HEADLESS') == '1'\n"
+                "envelope = {\n"
+                "    'type': 'result',\n"
+                "    'is_error': False,\n"
+                "    'session_id': 'sess-987654321',\n"
+                "    'result': 'Done!\\n```json\\n{\"status\": \"draft_mr\", \"mr_url\": \"https://git/mr/77\"}\\n```'\n"
+                "}\n"
+                "print(json.dumps(envelope))\n",
+                encoding="utf-8",
+            )
+            fake_claude.chmod(0o755)
+
+            cfg = WatcherConfig(repo_root=tmp_dir)
+            old_path = os.environ.get("PATH", "")
+            old_cc = os.environ.get("CLAUDECODE")
+            os.environ["PATH"] = f"{tmp_dir}:{old_path}"
+            os.environ["CLAUDECODE"] = "1"
+            try:
+                self.assertEqual(
+                    resolve_session_driver(cfg, env={}, claude_bin_finder=lambda: str(fake_claude)),
+                    "claude",
+                )
+                res = spawn_agent_session(
+                    "Fix ticket APP-77",
+                    cfg,
+                    tmp_dir,
+                    title="Overnight APP-77",
+                    tags=["watcher"],
+                    driver_override="claude",
+                )
+            finally:
+                os.environ["PATH"] = old_path
+                if old_cc is None:
+                    os.environ.pop("CLAUDECODE", None)
+                else:
+                    os.environ["CLAUDECODE"] = old_cc
+
+            self.assertEqual(res["returncode"], 0, msg=res["stderr"])
+            self.assertEqual(res["driver"], "claude")
+            self.assertEqual(res["session_id"], "sess-987654321")
+            self.assertEqual(res["session_ref"], "claude:sess-987")
+            self.assertIn("claude --resume sess-987654321", res["resume_cmd"])
+            text, sid, is_err = parse_claude_cli_output(res["text"])
+            self.assertFalse(is_err)
+            self.assertIn("draft_mr", text)
+
+    def test_antigravity_driver_creates_conversation_and_polls_until_idle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp).resolve()
+            cfg = WatcherConfig(repo_root=tmp_dir)
+            rpc_calls = []
+
+            def fake_ag_post(url, headers, payload):
+                rpc_calls.append((url, headers, payload))
+                if url.endswith("/CreateConversation"):
+                    return {"conversation": {"id": "conv-abc-123", "state": {"runState": "RUN_STATE_RUNNING"}}}
+                return {
+                    "conversation": {
+                        "id": "conv-abc-123",
+                        "state": {"runState": "RUN_STATE_IDLE", "summary": "Created Draft MR !88"},
+                    }
+                }
+
+            old_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS")
+            old_csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN")
+            old_proj = os.environ.get("ANTIGRAVITY_PROJECT_ID")
+            os.environ["ANTIGRAVITY_LS_ADDRESS"] = "127.0.0.1:59999"
+            os.environ["ANTIGRAVITY_CSRF_TOKEN"] = "csrf-test-tok"
+            os.environ["ANTIGRAVITY_PROJECT_ID"] = "proj-sdlc"
+            try:
+                self.assertEqual(resolve_session_driver(cfg), "antigravity")
+                res = spawn_agent_session(
+                    "Handle APP-88",
+                    cfg,
+                    tmp_dir,
+                    title="[Overnight Jira] APP-88",
+                    tags=["watcher", "overnight"],
+                    driver_override="antigravity",
+                    ag_http_fn=fake_ag_post,
+                )
+            finally:
+                for k, prev in (
+                    ("ANTIGRAVITY_LS_ADDRESS", old_addr),
+                    ("ANTIGRAVITY_CSRF_TOKEN", old_csrf),
+                    ("ANTIGRAVITY_PROJECT_ID", old_proj),
+                ):
+                    if prev is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = prev
+
+            self.assertEqual(res["returncode"], 0)
+            self.assertEqual(res["driver"], "antigravity")
+            self.assertEqual(res["session_id"], "conv-abc-123")
+            self.assertEqual(res["session_ref"], "conversation://conv-abc-123")
+            self.assertEqual(len(rpc_calls), 2)
+            self.assertEqual(rpc_calls[0][1]["Connect-Protocol-Version"], "1")
+            self.assertEqual(rpc_calls[0][1]["x-antigravity-csrf-token"], "csrf-test-tok")
+            self.assertEqual(rpc_calls[0][2]["projectId"], "proj-sdlc")
 
 
 if __name__ == "__main__":
