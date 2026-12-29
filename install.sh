@@ -74,6 +74,10 @@ link_or_copy() {
   rm -rf "$dst"
   if [[ "$MODE" == "copy" ]]; then
     cp -R "$src" "$dst"
+    if [[ -d "$dst" ]]; then
+      find "$dst" -type d -name "__pycache__" -prune -exec rm -rf {} +
+      find "$dst" -type f \( -name "*.pyc" -o -name "*.pyo" -o -name "*.pyd" \) -delete
+    fi
   else
     ln -s "$src" "$dst"
   fi
