@@ -2,11 +2,11 @@
 
 > ← Back to [README.md](../README.md) | [Tiếng Việt (README_VI.md)](../README_VI.md)
 
-Complete syntax, arguments, flags, inputs, outputs, and manual setup paths for all 12 skills, helper scripts, and pre-tool guards.
+Complete syntax, arguments, flags, inputs, outputs, and manual setup paths for all 14 skills, helper scripts, watchers, and pre-tool guards.
 
 ---
 
-## 1. Detailed Skill Reference (12 Core Skills)
+## 1. Detailed Skill Reference (14 Core Skills)
 
 ### 1.1. `plan-feature` — Lean Requirements & User Stories
 - **When to Use:** Starting a new feature from a raw PRD, Figma link, Jira epic, or vague request.
@@ -216,6 +216,52 @@ Complete syntax, arguments, flags, inputs, outputs, and manual setup paths for a
 
 ---
 
+### 1.13. `watch-jira` — Dual-Mode Assigned Jira Watcher & Ownership Triage
+- **When to Use:** Pinning a 0-token Coordinator session all day (`/watch-jira start`), triaging newly assigned Jira bugs/tasks (`test-hunter` + 2-stage `author_blame.py`), or reviewing overnight autonomous Draft MRs.
+- **Trigger / Commands:**
+  ```bash
+  # Pin 1 Coordinator session (0 LLM tokens while idle; switches to after-hours worker pool overnight)
+  /watch-jira start
+
+  # Triage a single ticket or run one poll cycle
+  /watch-jira APP-8092 --mode work-hours
+  /watch-jira once
+  /watch-jira digest
+  ```
+- **CLI Entrypoint (`scripts/watch-jira.py` & `scripts/watch-daemon.py`):**
+  ```bash
+  # 24/7 day-to-overnight daemon (auto-attaches macOS caffeinate; auto-detects Claude Code or Antigravity)
+  python3 scripts/watch-daemon.py --daemon --auto-spawn
+
+  # 0-token blocking wakeup inside a pinned Coordinator session
+  python3 scripts/watch-daemon.py --wait-for-event --interval 180
+
+  python3 scripts/watch-jira.py --once --mode after-hours --dry-run
+  python3 scripts/watch-jira.py --apply-reassign APP-8092 --assignee "<account_id>" --comment-from-digest plans/_overnight/2026-12-29/jira-APP-8092.md
+  ```
+- **Outputs:** Ownership blame report (`REASSIGN_CANDIDATE` vs `FIX_MYSELF`), interactive Gate 1 or autonomous overnight Draft MR, and 2-tier Morning Digest (`plans/_overnight/YYYY-MM-DD/INDEX.md` + `jira-<TICKET>.md`).
+
+---
+
+### 1.14. `watch-mr` — Draft MR Creator & `BLOCK` / `WARNING` / `INFO` Feedback Watcher
+- **When to Use:** Automatically creating tracked Draft MRs from `/ship-mr` output and triaging unresolved GitLab/GitHub review discussions with mandatory code Claim Check.
+- **Trigger / Commands:**
+  ```bash
+  /watch-mr
+  /watch-mr 412 --mode work-hours
+  /watch-mr create APP-8092
+  /watch-mr digest
+  ```
+- **CLI Entrypoint (`scripts/watch-mr.py`):**
+  ```bash
+  python3 scripts/watch-mr.py --once --dry-run
+  python3 scripts/watch-mr.py --create-mr --ticket APP-8092 --title "fix(checkout): guard empty cart (APP-8092)" --body-file plans/APP-8092/mr-draft.md
+  python3 scripts/watch-mr.py --post-reply --mr 412 --discussion "<disc_id>" --message "Fixed in abc1234 with unit test."
+  ```
+- **Outputs:** `BLOCK` / `WARNING` / `INFO` triage table, verified fix commits on the MR branch, and ready-to-post draft replies in `plans/_overnight/YYYY-MM-DD/mr-<MR_ID>.md`.
+
+---
+
 ## 2. Parallel Agent Isolation Scripts & Guards
 
 ### Worktree Initializer (`scripts/init-worktree.sh`)
@@ -239,6 +285,30 @@ Runs natively in `<20ms` before `write_file`, `edit_file`, or `run_command`:
 - **`[command-safety-guard]`:** Blocks raw `maestro test` CLI invocations (enforces `suite-runner.py`) and prompts confirmation on destructive Git/ADB commands (`git reset --hard`, `git push --force`, `adb uninstall`).
 - **`[multi-device-guard]`:** Blocks un-isolated `./gradlew ... install...` commands without `ANDROID_SERIAL` when $\ge 2$ devices/emulators are active.
 - **`[worktree-build-guard]`:** Blocks raw `./gradlew` inside `.worktrees/` (enforces `scripts/gradle-build.py`) and blocks `--stop` while another build slot is locked.
+- **`[protected-branch-push-guard]`:** Blocks direct `git push` to protected branches (`main`, `master`, `develop`, `release/*`), enforcing feature/bugfix branches and Merge Requests.
+
+### Dual-Mode Jira & MR Watcher Configuration (`.agents/watcher-config.json`)
+Set environment variables `JIRA_BASE_URL`, `JIRA_EMAIL` (Jira Cloud), `JIRA_API_TOKEN`, and `GITLAB_TOKEN` / `GITHUB_TOKEN` (or authenticate `glab` / `gh` CLI), and optionally customize `.agents/watcher-config.json`:
+```json
+{
+  "schedule": {
+    "work_hours": "08:30-18:00",
+    "work_days": ["mon", "tue", "wed", "thu", "fri"],
+    "poll_interval_seconds": 180,
+    "auto_spawn_work_hours": true,
+    "caffeinate_macos": true
+  },
+  "git_host": { "provider": "auto", "target_branch": "develop" },
+  "after_hours": {
+    "session_driver": "auto",
+    "antigravity_model": "pro",
+    "max_concurrent_runs": 2,
+    "auto_create_draft_mr": true,
+    "allow_jira_reassign": false,
+    "allow_auto_reply_info": false
+  }
+}
+```
 
 ---
 
@@ -292,7 +362,11 @@ android-agentic-sdlc/
 │   ├── init-worktree.sh          # Native Android Worktree initializer (<0.2s)
 │   ├── init_worktree.py          # Cross-platform Python worktree initializer
 │   ├── maestro-mcp-wrapper.py    # Layout-only node filter proxy for Maestro MCP
-│   └── render_claude_agent.py    # Renders Antigravity subagents for Claude Code
+│   ├── render_claude_agent.py    # Renders Antigravity subagents for Claude Code
+│   ├── watch-daemon.py           # Unified 0-token Jira + MR watcher daemon (--wait-for-event / --daemon)
+│   ├── watch-jira.py             # Jira assigned-ticket watcher & 1-command morning re-assign CLI
+│   ├── watch-mr.py               # Draft MR creator & BLOCK/WARNING/INFO feedback watcher CLI
+│   └── watchers/                 # Shared zero-dep core (config, state, blame, classifier, providers, digest)
 ├── hooks/
 │   ├── hooks.json                # PreToolUse lifecycle hook configuration (Antigravity / Gemini CLI)
 │   └── scripts/
@@ -311,6 +385,8 @@ android-agentic-sdlc/
 │   ├── flow-bug/                 # End-to-end bug fix orchestrator with 3 approval gates
 │   ├── flow-task/                # Standalone sprint task orchestrator with 3 approval gates
 │   ├── flow-queue/               # Multi-ticket parallel orchestrator in isolated git worktrees
+│   ├── watch-jira/               # Dual-mode Jira root-cause + git-blame watcher & overnight Draft MR flow
+│   ├── watch-mr/                 # Dual-mode Draft MR creator & BLOCK/WARNING/INFO feedback triage
 │   └── ship-mr/                  # Audit git diff against test logs & draft commit/MR description
 └── tests/                        # Python unit tests for guards, wrappers & test-runner
 ```

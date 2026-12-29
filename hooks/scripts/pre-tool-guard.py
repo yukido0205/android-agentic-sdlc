@@ -2,12 +2,13 @@
 """
 pre-tool-guard.py — Fast (<20ms) PreToolUse mechanical guardrails for Mobile Agent Skills.
 
-Enforces 5 hard rules before a tool executes:
+Enforces 6 hard rules before a tool executes:
 1. [domain-purity-guard] Blocks `import android.*` / `import androidx.*` inside `/domain/` Kotlin files.
 2. [maestro-static-gate] Blocks invalid Maestro YAML filenames, coordinate taps (`point:`), and missing assertions.
 3. [command-safety-guard] Blocks raw `maestro test` CLI calls (enforces `suite-runner.py`) and prompts on destructive git commands.
 4. [multi-device-guard] Blocks un-isolated `./gradlew ... install...` (or `gradle-build.py ... install...`) when 2+ emulators/devices are active without ANDROID_SERIAL.
 5. [worktree-build-guard] Enforces `gradle-build.py` in worktree contexts and blocks `--stop` while a build slot is locked.
+6. [protected-branch-push-guard] Blocks direct `git push` to protected branches (`main`, `master`, `develop`, `release/*`).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -54,6 +56,228 @@ GRADLE_STOP_SEG_RE = re.compile(
 )
 GRADLE_READ_ONLY_FLAGS = {"--version", "-v", "--help", "-h", "--status"}
 GRADLE_LOCK_DIR = pathlib.Path("/tmp/android_gradle_locks")
+PROTECTED_EXACT_BRANCHES = {"main", "master", "develop"}
+GIT_GLOBAL_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"}
+GIT_PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+
+
+def _is_protected_branch_name(branch: str) -> bool:
+    b = branch.strip()
+    if b.startswith("refs/heads/"):
+        b = b[len("refs/heads/") :]
+    return b in PROTECTED_EXACT_BRANCHES or b.startswith("release/")
+
+
+def _current_git_branch(cwd: pathlib.Path, extra_git_args: tuple[str, ...] = ()) -> str:
+    """Resolve currently checked-out local branch name in `cwd`, or '' on detached HEAD / non-repo."""
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(cwd), *extra_git_args, "symbolic-ref", "--quiet", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=1.0,
+            check=False,
+        )
+        return res.stdout.strip() if res.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _first_local_protected_branch(cwd: pathlib.Path, extra_git_args: tuple[str, ...] = ()) -> str | None:
+    """Return first local protected branch name present in `cwd` (for `git push --all` / `--mirror` / `:`)."""
+    cur = _current_git_branch(cwd, extra_git_args)
+    if cur and _is_protected_branch_name(cur):
+        return cur
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(cwd), *extra_git_args, "for-each-ref", "--format=%(refname:short)", "refs/heads/"],
+            capture_output=True,
+            text=True,
+            timeout=1.0,
+            check=False,
+        )
+        if res.returncode == 0:
+            for line in res.stdout.splitlines():
+                if _is_protected_branch_name(line):
+                    return line.strip()
+    except Exception:
+        pass
+    return None
+
+
+def _resolve_dir_arg(raw_dir: str, base_cwd: pathlib.Path) -> pathlib.Path:
+    cand = pathlib.Path(os.path.expanduser(raw_dir))
+    return (cand if cand.is_absolute() else (base_cwd / cand)).resolve()
+
+
+def _strip_subshell_parens(seg: str) -> tuple[str, int, int]:
+    """Strip outer subshell/group delimiters `(` / `)` around a command segment, returning `(clean, opens, closes)`."""
+    s = seg.strip()
+    opens = 0
+    closes = 0
+    while s.startswith("("):
+        opens += 1
+        s = s[1:].lstrip()
+    while s.endswith(")"):
+        closes += 1
+        s = s[:-1].rstrip()
+    return s, opens, closes
+
+
+def _detect_protected_branch_push(cmd: str) -> str | None:
+    """Return protected branch name if command pushes directly to main/master/develop/release/*."""
+    seg_cwd = pathlib.Path.cwd().resolve()
+    cwd_stack: list[pathlib.Path] = []
+    segments = [seg.strip() for seg in re.split(r"(?:&&|\|\||[;\n|])", cmd) if seg.strip()]
+    for raw_seg in segments:
+        seg, opens, closes = _strip_subshell_parens(raw_seg)
+        for _ in range(opens):
+            cwd_stack.append(seg_cwd)
+
+        try:
+            try:
+                tokens = shlex.split(seg)
+            except ValueError:
+                tokens = seg.split()
+            # Strip leading env assignments (e.g. GIT_SSH_COMMAND=... git push ...)
+            while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+                tokens.pop(0)
+            if not tokens:
+                continue
+
+            if tokens[0] == "cd":
+                cd_args = tokens[1:]
+                while cd_args and cd_args[0].startswith("-") and cd_args[0] != "-":
+                    flag = cd_args.pop(0)
+                    if flag == "--":
+                        break
+                if not cd_args:
+                    seg_cwd = pathlib.Path.home().resolve()
+                elif cd_args[0] != "-":
+                    seg_cwd = _resolve_dir_arg(cd_args[0], seg_cwd)
+                continue
+
+            if os.path.basename(tokens[0]) != "git":
+                continue
+
+            git_cwd = seg_cwd
+            extra_git_args: list[str] = []
+            idx = 1
+            while idx < len(tokens):
+                tok = tokens[idx]
+                if tok in GIT_GLOBAL_OPTS_WITH_VALUE:
+                    if idx + 1 < len(tokens):
+                        val = tokens[idx + 1]
+                        if tok == "-C":
+                            git_cwd = _resolve_dir_arg(val, git_cwd)
+                        elif tok in ("--git-dir", "--work-tree"):
+                            extra_git_args.extend([tok, str(_resolve_dir_arg(val, git_cwd))])
+                    idx += 2
+                    continue
+                if tok.startswith("-C") and len(tok) > 2:
+                    git_cwd = _resolve_dir_arg(tok[2:], git_cwd)
+                    idx += 1
+                    continue
+                if tok.startswith("--git-dir="):
+                    extra_git_args.extend(["--git-dir", str(_resolve_dir_arg(tok.split("=", 1)[1], git_cwd))])
+                    idx += 1
+                    continue
+                if tok.startswith("--work-tree="):
+                    extra_git_args.extend(["--work-tree", str(_resolve_dir_arg(tok.split("=", 1)[1], git_cwd))])
+                    idx += 1
+                    continue
+                if tok.startswith("-"):
+                    idx += 1
+                    continue
+                break
+
+            if idx >= len(tokens) or tokens[idx] != "push":
+                continue
+
+            extra_tuple = tuple(extra_git_args)
+            push_tokens = tokens[idx + 1 :]
+            is_dry_run = False
+            is_tags_only = False
+            is_all_or_mirror = False
+            positionals: list[str] = []
+            j = 0
+            while j < len(push_tokens):
+                tok = push_tokens[j]
+                if tok == "--":
+                    positionals.extend(push_tokens[j + 1 :])
+                    break
+                if tok in ("--dry-run", "-n"):
+                    is_dry_run = True
+                    j += 1
+                    continue
+                if tok == "--tags":
+                    is_tags_only = True
+                    j += 1
+                    continue
+                if tok in ("--all", "--branches", "--mirror"):
+                    is_all_or_mirror = True
+                    j += 1
+                    continue
+                if tok in GIT_PUSH_OPTS_WITH_VALUE:
+                    j += 2
+                    continue
+                if any(tok.startswith(opt + "=") for opt in GIT_PUSH_OPTS_WITH_VALUE) or (
+                    tok.startswith("-o") and len(tok) > 2
+                ):
+                    j += 1
+                    continue
+                if tok.startswith("-"):
+                    j += 1
+                    continue
+                positionals.append(tok)
+                j += 1
+
+            if is_dry_run:
+                continue
+
+            if is_all_or_mirror:
+                prot = _first_local_protected_branch(git_cwd, extra_tuple)
+                if prot:
+                    return prot
+
+            if len(positionals) >= 2:
+                # positionals[0] is the remote (e.g. origin); positionals[1:] are refspecs
+                for refspec in positionals[1:]:
+                    if ":" in refspec:
+                        raw_src, raw_dst = refspec.split(":", 1)
+                        src = raw_src.lstrip("+").strip()
+                        dst = raw_dst.lstrip("+").strip()
+                        if not src and not dst:
+                            # `:` or `+:` pushes all matching branches
+                            prot = _first_local_protected_branch(git_cwd, extra_tuple)
+                            if prot:
+                                return prot
+                            continue
+                        target_ref = dst if dst else src
+                    else:
+                        target_ref = refspec.lstrip("+").strip()
+
+                    if target_ref.startswith("refs/tags/"):
+                        continue
+                    if target_ref in ("HEAD", "@"):
+                        cur = _current_git_branch(git_cwd, extra_tuple)
+                        if cur and _is_protected_branch_name(cur):
+                            return cur
+                        continue
+                    if _is_protected_branch_name(target_ref):
+                        return target_ref[len("refs/heads/") :] if target_ref.startswith("refs/heads/") else target_ref
+            else:
+                # Implicit branch push: `git push`, `git push origin`, `git push -u origin`
+                if is_tags_only:
+                    continue
+                cur = _current_git_branch(git_cwd, extra_tuple)
+                if cur and _is_protected_branch_name(cur):
+                    return cur
+        finally:
+            for _ in range(closes):
+                if cwd_stack:
+                    seg_cwd = cwd_stack.pop()
+    return None
 
 
 _PROTOCOL = "antigravity"
@@ -338,7 +562,16 @@ def check_run_command(args: dict, hook_data: dict) -> None:
                 "Requires explicit user confirmation unless requested in prompt.",
             )
 
-    # 3c. Force user confirmation on destructive git / adb commands
+    # 3c. Block direct `git push` to protected branches (`main`, `master`, `develop`, `release/*`)
+    protected_dst = _detect_protected_branch_push(cmd)
+    if protected_dst:
+        reply(
+            "deny",
+            f"[protected-branch-push-guard] Direct push to protected branch '{protected_dst}' is blocked. "
+            "Push to a scoped feature/bugfix branch (e.g. `git push -u origin bugfix/TICKET-slug`) and open a Merge Request.",
+        )
+
+    # 3d. Force user confirmation on destructive git / adb commands
     match = DESTRUCTIVE_CMD_RE.search(cmd)
     if match:
         reply(

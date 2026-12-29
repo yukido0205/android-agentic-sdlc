@@ -122,6 +122,11 @@ install_into_dir() {
   if [[ -f "$REPO_DIR/scripts/maestro-mcp-wrapper.py" ]]; then
     link_or_copy "$REPO_DIR/scripts/maestro-mcp-wrapper.py" "$base_dir/scripts/maestro-mcp-wrapper.py"
   fi
+  for watcher_entry in watch-daemon.py watch-jira.py watch-mr.py watchers; do
+    if [[ -e "$REPO_DIR/scripts/$watcher_entry" ]]; then
+      link_or_copy "$REPO_DIR/scripts/$watcher_entry" "$base_dir/scripts/$watcher_entry"
+    fi
+  done
 
   if [[ "$include_hooks_json" == "true" ]]; then
     link_or_copy "$REPO_DIR/hooks/hooks.json" "$base_dir/hooks.json"
@@ -223,7 +228,12 @@ if [[ "$SCOPE" == "project" ]]; then
     link_or_copy "$REPO_DIR/scripts/init_worktree.py" "$PROJECT_DIR/scripts/init_worktree.py"
     link_or_copy "$REPO_DIR/scripts/gradle-build.py" "$PROJECT_DIR/scripts/gradle-build.py"
     link_or_copy "$REPO_DIR/scripts/maestro-mcp-wrapper.py" "$PROJECT_DIR/scripts/maestro-mcp-wrapper.py"
-    echo "✅ Installed Worktree, Build & MCP Wrapper Scripts -> $PROJECT_DIR/scripts/ ($MODE)"
+    for watcher_entry in watch-daemon.py watch-jira.py watch-mr.py watchers; do
+      if [[ -e "$REPO_DIR/scripts/$watcher_entry" ]]; then
+        link_or_copy "$REPO_DIR/scripts/$watcher_entry" "$PROJECT_DIR/scripts/$watcher_entry"
+      fi
+    done
+    echo "✅ Installed Worktree, Build, Watcher & MCP Wrapper Scripts -> $PROJECT_DIR/scripts/ ($MODE)"
   fi
 elif [[ "$SCOPE" == "global" ]]; then
   if [[ "$TARGET" == "agy" || "$TARGET" == "all" ]]; then
