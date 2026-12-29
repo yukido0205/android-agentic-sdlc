@@ -211,9 +211,9 @@ Instead of remembering disparate flags, choose the preset matching your goal:
 ## 3 · Design mode
 
 1. Read `references/design-spec.md`. Write or reuse `.maestro/<RUN>/design/<screen>.tsv`.
-2. Put the screen in the state the Figma frame draws, then:
+2. Put the screen in the state the Figma frame draws, then (pass `--device <serial>` when 2+ emulators are active):
    ```bash
-   python3 skills/test-runner/scripts/device.py check .maestro/<RUN>/design/<screen>.tsv
+   python3 skills/test-runner/scripts/device.py [--device <serial>] check .maestro/<RUN>/design/<screen>.tsv
    ```
 3. For each ✗ only: `device.py crop <id> app/build/test-runner/<id>.png`, inspect, and classify whether build or Figma spec is wrong.
 

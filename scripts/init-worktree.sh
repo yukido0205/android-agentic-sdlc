@@ -25,6 +25,8 @@ fi
 
 TICKET=""
 BRANCH=""
+TICKET_TYPE=""
+SLUG=""
 BASE_REF="HEAD"
 WORKERS=""
 CUSTOM_DIR=""
@@ -41,7 +43,9 @@ Arguments:
   <TICKET>               Ticket/feature identifier (e.g. PAY-101, PROJ-123, BUG-404)
 
 Options:
-  -b, --branch <name>    Custom branch name (default: feature/<TICKET> or fix/<TICKET>)
+  -b, --branch <name>    Custom branch name (default: feat/<TICKET>[-<slug>] or bugfix/<TICKET>[-<slug>])
+  -t, --type <kind>      Ticket classification: bug|bugfix|fix|task|feat|feature|slice
+  --slug <slug>          Optional short kebab-case slug appended to branch name
   --from <ref>           Base branch or commit reference (default: HEAD)
   --workers <N>          Deprecated: gradle.properties is left untouched; use scripts/gradle-build.py --max-workers
   --dir <path>           Custom worktree destination directory
@@ -63,7 +67,15 @@ while [[ $# -gt 0 ]]; do
       BRANCH="${2:-}"
       shift 2
       ;;
-    --from)
+    -t|--type)
+      TICKET_TYPE="${2:-}"
+      shift 2
+      ;;
+    --slug)
+      SLUG="${2:-}"
+      shift 2
+      ;;
+    --from|--from-ref)
       BASE_REF="${2:-HEAD}"
       shift 2
       ;;
@@ -96,13 +108,25 @@ if [[ -z "$TICKET" ]]; then
   usage
 fi
 
-# Normalize branch name if not explicitly provided
+# Normalize branch name if not explicitly provided (aligned with flow-bug bugfix/ and flow-task feat/)
 if [[ -z "$BRANCH" ]]; then
+  TYPE_LOWER="$(echo "$TICKET_TYPE" | tr '[:upper:]' '[:lower:]')"
   TICKET_UPPER="$(echo "$TICKET" | tr '[:lower:]' '[:upper:]')"
-  if [[ "$TICKET_UPPER" =~ ^(BUG|FIX) ]]; then
-    BRANCH="fix/$TICKET"
+  if [[ "$TYPE_LOWER" =~ ^(bug|bugfix|fix|hotfix)$ ]]; then
+    PREFIX="bugfix"
+  elif [[ -n "$TYPE_LOWER" ]]; then
+    PREFIX="feat"
+  elif [[ "$TICKET_UPPER" =~ ^(BUG|FIX|HOTFIX) ]]; then
+    PREFIX="bugfix"
   else
-    BRANCH="feature/$TICKET"
+    PREFIX="feat"
+  fi
+
+  CLEAN_SLUG="$(echo "$SLUG" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+  if [[ -n "$CLEAN_SLUG" ]]; then
+    BRANCH="$PREFIX/$TICKET-$CLEAN_SLUG"
+  else
+    BRANCH="$PREFIX/$TICKET"
   fi
 fi
 
