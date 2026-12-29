@@ -32,12 +32,14 @@ def read_device_locks() -> dict[str, dict]:
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
             pid = int(data.get("pid") or 0)
-            if pid <= 0 or time.time() - data.get("acquired_at", 0) > 3600:
+            now_ts = time.time()
+            if pid <= 0 or now_ts - data.get("acquired_at", 0) > 3600:
                 continue
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
-                continue
+                if now_ts >= float(data.get("handoff_until") or 0):
+                    continue
             except PermissionError:
                 pass
             locks[data.get("device_id", f.stem)] = data

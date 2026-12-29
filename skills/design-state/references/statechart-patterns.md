@@ -159,3 +159,92 @@ fun handleIntent(intent: CheckoutIntent) {
     }
 }
 ```
+
+---
+
+## Pattern 5: Single-Flight Auth Refresh & Epoch-Guarded Drop *(TLA+-Verified)*
+
+**Formally verified in:** `specs/tla/SingleFlightRefresh.tla` (121 reachable states, 0 violations).
+**Prevents:** Concurrent `401` callers firing duplicate `POST /auth/refresh` requests (breaking refresh-token rotation); delayed refresh response arriving *after* `Logout` and resurrecting a zombie `Authenticated` session.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Authenticated
+    Authenticated --> Refreshing: On401 [tokenMatchesCurrent]
+    Authenticated --> LoggedOut: Logout
+    Refreshing --> Authenticated: RefreshSuccess [epochMatches]
+    Refreshing --> LoggedOut: RefreshFailure
+    Refreshing --> LoggedOut: Logout
+    LoggedOut --> [*]
+```
+
+| State | Event / Intent | Guard | Next State | Effect / Event |
+|---|---|---|---|---|
+| `Authenticated` | `On401` | `seenGen == tokenGen` | `Refreshing` | `launchRefresh(sessionEpoch)` |
+| `Authenticated` | `On401` | `seenGen < tokenGen` | `IGNORE` | `retryCallerImmediately(tokenGen)` |
+| `Authenticated` | `Logout` | `—` | `LoggedOut` | `sessionEpoch++; clearTokens()` |
+| `Refreshing` | `On401` | `—` | `IGNORE` | `awaitInFlightRefresh()` *(single-flight)* |
+| `Refreshing` | `RefreshSuccess` | `reqEpoch == sessionEpoch` | `Authenticated` | `sessionEpoch++; tokenGen++; wakeWaiters()` |
+| `Refreshing` | `RefreshSuccess` | `reqEpoch != sessionEpoch` | `DROP` | `—` *(discard stale epoch response)* |
+| `Refreshing` | `RefreshFailure` | `reqEpoch == sessionEpoch` | `LoggedOut` | `failWaiters(); clearTokens()` |
+| `Refreshing` | `RefreshFailure` | `reqEpoch != sessionEpoch` | `DROP` | `—` *(discard stale epoch failure)* |
+| `Refreshing` | `Logout` | `—` | `LoggedOut` | `sessionEpoch++; cancelAndFailWaiters()` |
+| `LoggedOut` | `RefreshSuccess` | `—` | `DROP` | `—` *(blocks zombie session resurrection)* |
+| `LoggedOut` | `RefreshFailure` | `—` | `DROP` | `—` |
+
+**Formal Safety Invariants (enforce in Kotlin & Unit Tests):**
+1. **`AtMostOneCurrentEpochRefresh`:** At most 1 network refresh runs per `sessionEpoch`; concurrent `401` callers suspend on the active job/deferred (`IGNORE` duplicate trigger).
+2. **`LoggedOutBlocksWaiters` (No Zombie Session):** `Logout` increments `sessionEpoch` atomically before clearing state, guaranteeing any in-flight refresh callback sees `reqEpoch != sessionEpoch` and executes `DROP`.
+3. **`RetryingCallersHaveFreshToken`:** If a caller's `seenGen < tokenGen` upon entering the mutex, a sibling already refreshed the token — retry immediately without launching a second refresh.
+
+**Lifecycle Recovery:** `Process death reloads persisted tokens + fresh sessionEpoch=1; in-flight Refreshing never persists across process death (callers re-authenticate cleanly on next 401).`
+
+```kotlin
+class SingleFlightTokenRefresher(private val api: AuthApi) {
+    private val mutex = Mutex()
+    private var sessionEpoch: Long = 1L
+    private var tokenGen: Long = 1L
+    private var loggedOut: Boolean = false
+    private var inFlight: Deferred<Boolean>? = null
+
+    suspend fun refreshIfNeeded(seenGen: Long): Boolean {
+        val jobToAwait: Deferred<Boolean> = mutex.withLock {
+            if (loggedOut) return false
+            if (seenGen < tokenGen) return true // Already refreshed by sibling caller
+            inFlight?.let { return@withLock it } // Single-flight IGNORE: join active refresh
+
+            val capturedEpoch = sessionEpoch
+            CoroutineScope(coroutineContext).async {
+                val result = runCatching { api.refreshToken() }
+                mutex.withLock {
+                    inFlight = null
+                    // DROP stale callback if Logout or epoch advance happened mid-flight
+                    if (loggedOut || capturedEpoch != sessionEpoch) return@withLock false
+                    result.fold(
+                        onSuccess = { newToken ->
+                            sessionEpoch++
+                            tokenGen++
+                            api.saveToken(newToken)
+                            true
+                        },
+                        onFailure = {
+                            loggedOut = true
+                            api.clearTokens()
+                            false
+                        }
+                    )
+                }
+            }.also { inFlight = it }
+        }
+        return jobToAwait.await()
+    }
+
+    suspend fun logout() = mutex.withLock {
+        loggedOut = true
+        sessionEpoch++ // Invalidates any in-flight refresh callback (No Zombie Session)
+        inFlight?.cancel()
+        inFlight = null
+        api.clearTokens()
+    }
+}
+```

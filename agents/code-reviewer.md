@@ -71,8 +71,8 @@ Now inspect `git diff <base>...HEAD` focused on high-leverage areas:
    - Flag any caller, shared component, or adjacent flow that could silently change behavior or crash.
 3. **Concurrency, State Leakage & Silent Failures Audit *(High-Severity Reliability Check)*:**
    - **Concurrency & Coroutines:**
-     - Unguarded re-entry / double-submit on `viewModelScope.launch` (missing `Job` cancel-previous, `Mutex`, `AtomicBoolean`, or in-flight state guard).
-     - Stale async response overwriting newer state (out-of-order responses without `collectLatest` / `flatMapLatest` / request-ID check / `DROP` guard).
+     - Unguarded re-entry / double-submit on `viewModelScope.launch` or shared auth/sync actions (missing `Job` cancel-previous, single-flight `Mutex`/`Deferred` join, `AtomicBoolean`, or in-flight state guard).
+     - Stale async response overwriting newer state or resurrecting cleared/logged-out state (out-of-order responses without `collectLatest` / `flatMapLatest` / monotonic `epoch` or `requestId` `DROP` guard — see `SingleFlightRefresh.tla` invariants).
      - `GlobalScope` or unmanaged `CoroutineScope` outliving ViewModel/Lifecycle, or swallowing `CancellationException` inside `catch (e: Exception)` / `runCatching` (breaks structured concurrency).
      - Non-atomic state writes (`_uiState.value = _uiState.value.copy(...)` instead of `_uiState.update { ... }`) causing lost updates under concurrent emissions.
      - Blocking I/O or heavy work on `Dispatchers.Main`, or hardcoded dispatchers where test injection is required.
