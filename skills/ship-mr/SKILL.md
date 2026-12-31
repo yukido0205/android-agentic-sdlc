@@ -35,6 +35,7 @@ Check the following before approving readiness to ship:
 - [ ] **Layer-by-Layer Unit Tests:** Touched logic layers (Domain / ViewModel / Data) and any `Unit-Test-Delegated` QC gaps have passing unit tests.
 - [ ] **E2E / Device Tests:** AC-1 (reproduction) passes; regression suite passes. If QC verdict is `PASS_WITH_GAPS`, every gap is explicitly listed with its verifying unit test.
 - [ ] **Negative Control (Bug fixes):** The test or flow fails on unfixed code and passes with the fix.
+- [ ] **Mechanical Proof & Hygiene (`prove.py` when `agentic-sdlc-core` is active):** `reviewed_head_sha` matches `git rev-parse HEAD` (zero post-review edits), 3-Tier Maturity level is stated accurately (never claim "Done" before `LEVEL_3_PHYSICAL_DEVICE_VERIFIED`), `voice` changes include a Before/After metrics table using *"simulation runs"* terminology, and attachments contain zero PII/emails/tokens.
 
 ---
 
