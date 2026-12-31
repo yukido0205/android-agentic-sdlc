@@ -1,0 +1,24 @@
+{
+  "plugin_api_version": 1,
+  "stack_id": "android",
+  "display_name": "Android Agentic SDLC",
+  "capabilities": [
+    "guard_module",
+    "machine_gate",
+    "stealth_workdir",
+    "prove_v1"
+  ],
+  "source_extensions": [".kt", ".java", ".xml"],
+  "stacktrace_frame_hint": "at com.",
+  "skills": {
+    "bug": "flow-bug",
+    "task": "flow-task",
+    "ship": "ship-mr",
+    "review": "code-reviewer"
+  },
+  "guard_module": "scripts/android_plugin_guards.py",
+  "build_wrapper": "scripts/gradle-build.py",
+  "e2e_runner": "skills/test-runner/scripts/suite-runner.py",
+  "forbidden_attachment_exts": [],
+  "cleanable_build_dirs": ["build", "app/build", ".gradle"]
+}

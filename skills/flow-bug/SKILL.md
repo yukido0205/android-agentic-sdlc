@@ -20,6 +20,7 @@ Create on first run; read it first on every run. It is the resume point. Layout:
 ```markdown
 # <TICKET> flow bug
 Phase: 1|2|3|4|5   Gate passed: 0|1|2|3   Track: fast|full   Branch: <name>   Base: <branch>
+reviewed_head_sha: <HEAD-SHA-from-final-code-reviewer>
 ## Root cause      ← phase 1, ≤6 bullets
 ## Decision        ← gate 1, the user's words + any PM ruling id
 ## Fix-shape checks ← phase 1 step 6 (b–e): the checks that fired and their tables
@@ -149,6 +150,10 @@ Repeat until a round keeps no finding (max 3 rounds; a 4th needs the user):
    A failure that doesn't reproduce but has no root cause is not dropped: carry it to Gate 2 as an
    open risk, with its evidence path.
 4. Fix the kept findings, re-run phase 2 steps 5–6, append one line to **Loop log**.
+5. **Post-Review SHA Lock & Mechanical Proof (`prove.py` when `agentic-sdlc-core` is installed):**
+   - Record `reviewed_head_sha: <git rev-parse HEAD>` in `plans/<TICKET>/flow-bug.md` immediately after the clean `code-reviewer` pass. Any subsequent 1-line edit invalidates the SHA and requires re-running `code-reviewer`.
+   - When `agentic-sdlc-core` is present, run `python3 <core>/scripts/prove.py <TICKET>` to mechanically verify `Root cause`, `Baseline`, `Negative control`, `Allowlist` scope, 3-Tier Maturity (`LEVEL_1_CODE_WRITTEN` / `LEVEL_2_AUTOMATED_TESTS_PASSED` / `LEVEL_3_PHYSICAL_DEVICE_VERIFIED`), and `voice` simulation metrics tables before shipping.
+   - *(Overnight Low-Risk Fast-Track)*: During `after-hours` runs on low-risk pure-logic bugs (`Track: fast`), passing unit tests + negative control satisfies automated verification without forcing full device E2E, provided physical-device status is explicitly disclosed.
 
 Fast track: one round only, unless the review finds a 🔴.
 

@@ -219,7 +219,28 @@ def _print_payload(payload: dict, as_json: bool) -> None:
         print(f"   • {r.get('kind', '?').upper()} {r.get('id', '?')} -> {r.get('status', '?')}{ref}")
 
 
+def _maybe_delegate_to_sdlc_core(argv: list[str]) -> int | None:
+    """Delegate to `agentic-sdlc-core/scripts/sdlc-daemon.py` when Core + v2 `workflow-profile.json` are active."""
+    try:
+        import sdlc_core_bridge as _scb
+    except ImportError:
+        return None
+    if "--doctor" in argv or _scb.has_active_workflow_profile() is not None:
+        core_root = _scb.discover_core_root()
+        if core_root is not None:
+            core_daemon = core_root / "scripts" / "sdlc-daemon.py"
+            if core_daemon.is_file():
+                supported = {"--doctor", "--once", "--daemon", "--wait-for-event", "--digest", "--dry-run", "--json", "--no-caffeinate"}
+                if all(a in supported or not a.startswith("-") or a in ("--mode", "--interval", "--max-polls") for a in argv):
+                    return subprocess.run([sys.executable, str(core_daemon), *argv], check=False).returncode
+    return None
+
+
 def main() -> None:
+    delegated_rc = _maybe_delegate_to_sdlc_core(sys.argv[1:])
+    if delegated_rc is not None:
+        sys.exit(delegated_rc)
+
     parser = argparse.ArgumentParser(
         description="Unified Jira + MR Watcher Daemon for Claude Code & Antigravity"
     )

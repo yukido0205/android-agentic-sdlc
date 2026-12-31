@@ -18,6 +18,16 @@ import sys
 import time
 from pathlib import Path
 
+try:
+    from sdlc_core_bridge import load_core_machine_gate, optional_machine_gate
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from sdlc_core_bridge import load_core_machine_gate, optional_machine_gate
+    except ImportError:
+        load_core_machine_gate = None  # type: ignore[assignment]
+        optional_machine_gate = None  # type: ignore[assignment]
+
 LOCK_DIR = Path("/tmp/android_gradle_locks")
 EX_TEMPFAIL = 75
 READ_ONLY_FLAGS = {"--version", "-v", "--help", "-h", "--status"}
@@ -311,7 +321,18 @@ def main() -> None:
 
     fd = acquire_with_wait(ns.slots, ns.wait_timeout, ticket, cwd, tasks_preview)
     try:
-        rc = run_gradlew(gradlew, final_args)
+        if optional_machine_gate is not None and load_core_machine_gate is not None:
+            mg_mod = load_core_machine_gate()
+            try:
+                with optional_machine_gate("android", label=f"gradle:{ticket}", wait_timeout_seconds=ns.wait_timeout):
+                    rc = run_gradlew(gradlew, final_args)
+            except Exception as exc:
+                if mg_mod is not None and isinstance(exc, mg_mod.MachineGateBusyError):
+                    sys.stderr.write(f"{exc}\n")
+                    sys.exit(EX_TEMPFAIL)
+                raise
+        else:
+            rc = run_gradlew(gradlew, final_args)
     finally:
         release_slot(fd)
     sys.exit(rc)

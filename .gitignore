@@ -24,6 +24,7 @@ issues/
 
 # Git worktrees for parallel agent sessions
 .worktrees/
+work/
 
 # TLA+ / TLC temporary state directories
 specs/tla/states/
