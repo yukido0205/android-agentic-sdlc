@@ -58,8 +58,9 @@ Your job is to catch **missing structural pieces**, **requirement drift**, **uni
      - **Data / Repository / Remote-Local Source:** Error mapping (4xx/5xx/timeout/offline → domain error), cache invalidation/logout reset, and retry/fallback paths.
      - **UI / Pure Helper / Formatter *(when branching exists)*:** Formatting, enablement/visibility predicates, or state-to-UI mappers.
      - **Delegated QC Gaps:** If `plans/<TICKET>/qc-checklist.md` (or `qc-tester` report) lists `Unit-Test-Delegated` TCs, verify every delegated scenario has a matching passing unit test.
+     - **Vacuous-Pass Assertion Audit:** Verify unit and E2E tests assert causal outcomes (exact filtered/transformed values, state deltas, error states), not merely that a method did not throw or a screen container rendered.
    - **Blocking vs Exempt Rule:**
-     - **🔴 Blocker (`REQUEST_CHANGES`):** Any touched layer containing non-trivial business rules, state transitions, concurrency guards, error mapping, or `Unit-Test-Delegated` QC gaps that has **0 unit test coverage** for the changed behavior (or only tests the Happy Path while omitting `Error`/`IGNORE`/`DROP`).
+     - **🔴 Blocker (`REQUEST_CHANGES`):** Any touched layer containing non-trivial business rules, state transitions, concurrency guards, error mapping, cross-screen entity sync, or `Unit-Test-Delegated` QC gaps that has **0 unit test coverage** for the changed behavior (or only tests a vacuous/happy presence path while omitting causal predicates and `Error`/`IGNORE`/`DROP`).
      - **N/A (Exempt — no forced boilerplate):** Pure pass-through wiring (DI modules, simple data classes, 1-line delegate wrappers, pure layout XML/Compose with zero branching).
 
 ### Pass 2 — Targeted Line-Level Drill-Down *(High-Risk Seams & Flagged Gaps)*
@@ -83,7 +84,9 @@ Now inspect `git diff <base>...HEAD` focused on high-leverage areas:
    - **Hypothesis Falsification — State Trace Table *(mandatory whenever a guard, flag, or state machine changes)*:**
      - Do not rely on intuition. Trace state variable values step-by-step across **≥2 consecutive events** (e.g., `Event 1 → Event 2 → Page Show`) to falsify the guard/transition logic.
      - Stay strictly read-only; if a suspected defect needs runtime proof, return `REQUEST_CHANGES` with the exact falsification unit test scenario for the Coder to add and run.
-   - **State Leakage & Lifecycle Safety:**
+   - **State Leakage, Cross-Screen Staleness & Lifecycle Safety:**
+     - **🔴 Stale Cross-Screen One-Shot Fetch (`External Writer → Live Backstack Reader`):** A ViewModel/Screen reads a shared entity (profile, cart, order, filter, status, list item) via a one-shot `suspend` call inside `init {}` when another screen, tab, bottom sheet, or background sync can mutate that entity while this screen sits alive in the backstack — without observing a reactive `Flow<T>` Single Source of Truth (Room/Repository `StateFlow`) or handling an explicit navigation-result / resume refresh trigger. Flag as **`🔴 Blocker`**.
+     - **🔴 Unpropagated Shared Write (`Current Writer → Live Backstack Readers`):** Mutating a shared entity and updating only the current screen's local `UiState` without updating/invalidating the shared Repository stream / Room / cache, leaving backstack screens, badges, or parent lists displaying stale values. Flag as **`🔴 Blocker`**.
      - `@Singleton` repository or shared cache retaining user-scoped state across logout / account switch without an explicit clear/reset hook.
      - One-shot UI events (navigation, snackbar, toast, dialog) stored in `StateFlow` without consumption/reset (re-firing on rotation or back navigation).
      - Missing `SavedStateHandle` or recovery path for process death on critical in-progress flows (multi-step form, payment, OTP).

@@ -58,6 +58,11 @@ SELECTOR_SHORTHAND_COMMANDS = {
     "longPressOn",
     "doubleTapOn",
 }
+INTERACTION_COMMANDS = {"tapOn", "inputText", "eraseText", "longPressOn", "doubleTapOn"}
+CONTAINER_ONLY_ID_RE = re.compile(
+    r"(?:^|[_-])(list|recycler|rv|container|screen|root|page|layout|content|wrapper|frame|scroll)(?:$|[_-])",
+    re.IGNORECASE,
+)
 
 TOO_BROAD_POPUP_SELECTORS = {
     "ok",
@@ -271,6 +276,82 @@ def _find_account_portability_warnings(content: str) -> list[str]:
     return warnings
 
 
+def _find_shallow_assertion_warnings(content: str) -> list[str]:
+    """Warn when an interactive test flow ends with only a single container-level `assertVisible`."""
+    lines = content.splitlines()
+    has_doc_sep = any(line.strip() == "---" for line in lines)
+    in_body = not has_doc_sep
+
+    has_interaction = False
+    has_rich_proof = False
+    assert_visible_count = 0
+    assert_visible_ids: list[str] = []
+    assert_visible_has_semantic_attr = False
+
+    current_cmd = ""
+    cmd_indent = -1
+
+    for line in lines:
+        stripped = line.strip()
+        if not in_body:
+            if stripped == "---":
+                in_body = True
+            continue
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        cmd_m = LIST_CMD_PATTERN.match(line)
+        if cmd_m:
+            indent = len(cmd_m.group(1))
+            cmd_name = cmd_m.group(2)
+            raw_val = _strip_yaml_comment(cmd_m.group(3))
+            current_cmd = cmd_name
+            cmd_indent = indent
+
+            if cmd_name in INTERACTION_COMMANDS:
+                has_interaction = True
+            if cmd_name in ("assertTrue", "assertNotVisible", "evalScript", "copyTextFrom"):
+                has_rich_proof = True
+            if cmd_name == "assertVisible":
+                assert_visible_count += 1
+                if raw_val and not raw_val.startswith("{"):
+                    assert_visible_has_semantic_attr = True
+                elif raw_val.startswith("{"):
+                    if re.search(r"\b(text|checked|selected|enabled)\s*:", raw_val):
+                        assert_visible_has_semantic_attr = True
+                    id_m = re.search(r"\bid\s*:\s*([^,}]+)", raw_val)
+                    if id_m:
+                        assert_visible_ids.append(_strip_yaml_comment(id_m.group(1)))
+            continue
+
+        cur_indent = len(line) - len(line.lstrip(" "))
+        if cur_indent <= cmd_indent:
+            current_cmd = ""
+            cmd_indent = -1
+            continue
+
+        if current_cmd == "assertVisible":
+            if re.match(r"^(text|checked|selected|enabled)\s*:", stripped):
+                assert_visible_has_semantic_attr = True
+            elif stripped.startswith("id:"):
+                assert_visible_ids.append(_strip_yaml_comment(stripped.split(":", 1)[1]))
+
+    if (
+        has_interaction
+        and not has_rich_proof
+        and assert_visible_count == 1
+        and not assert_visible_has_semantic_attr
+        and len(assert_visible_ids) == 1
+        and CONTAINER_ONLY_ID_RE.search(assert_visible_ids[0])
+    ):
+        return [
+            f"[vacuous-assertion-warning] Flow performs interactions but only asserts container ID "
+            f"'{assert_visible_ids[0]}' is visible. Apply the Vacuous-Pass Check: verify causal output "
+            f"(e.g., copyTextFrom + evalScript/assertTrue, state change, or post-condition value)."
+        ]
+    return []
+
+
 def validate_file(path: Path) -> tuple[list[str], list[str]]:
     """Validate a single flow file. Returns (errors, warnings)."""
     errors = []
@@ -335,9 +416,11 @@ def validate_file(path: Path) -> tuple[list[str], list[str]]:
                     f"Missing runFlow target '{target_ref}' (resolved to '{resolved}')."
                 )
 
-    # 6. Account portability heuristic warning
+    # 6. Account portability & vacuous-assertion heuristic warnings
     if path.parent.name != "templates":
         warnings.extend(_find_account_portability_warnings(content))
+        if not is_helper:
+            warnings.extend(_find_shallow_assertion_warnings(content))
 
     # 7. Excessive sleep warning
     sleep_matches = EXCESSIVE_SLEEP_PATTERN.findall(content)

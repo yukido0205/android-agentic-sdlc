@@ -1,7 +1,7 @@
 ---
 name: test-runner
 description: "Device automation for Android — verifies PRD behavior, runs regression suites, and checks Figma design specs on device. Supports high-volume test suites (~270 items) with real-time live terminal monitoring, instant defect logging, and state reset. Use when verifying a step, running regression, testing on emulator, or when the user says '/test-runner', 'verify on device', 'run regression', 'test PROJ-123'."
-argument-hint: "<target> [-m repro|step|regression|smoke] [--filter <tag>] [--fail-fast [N]]"
+argument-hint: "<target> [-m repro|step|regression|smoke] [--filter <tag>] [--impact-nav <csv>] [--impact-domains <csv>] [--impact-ids <csv>] [--fail-fast [N]]"
 allowed-tools:
   - Read
   - Edit
@@ -64,6 +64,8 @@ The unified test automation system for Android development and QC:
 | `verify @plans/... about <topic>` | `python3 skills/test-runner/scripts/suite-runner.py plans/<EPIC>/PLAN.md -m regression --filter "<topic>"` |
 | `verify r-1.yaml` (or any single flow) | `python3 skills/test-runner/scripts/suite-runner.py .maestro/<EPIC>/regression/r-1.yaml` |
 | `test PROJ-123` or `verify step-03` | `python3 skills/test-runner/scripts/suite-runner.py .maestro/<EPIC>/<step_folder>/ -m step` |
+| `regression PROJ-123 + related screens` | `python3 skills/test-runner/scripts/suite-runner.py .maestro/<TICKET>/ -m regression --impact-nav <nav1,nav2> --impact-domains <kw1,kw2>` |
+| `preview cross-ticket regression scope` | `python3 skills/test-runner/scripts/suite-runner.py .maestro/<TICKET>/ --impact-nav <nav1> --dry-run` |
 | `run smoke tests` | `python3 skills/test-runner/scripts/suite-runner.py .maestro/<EPIC>/ -m smoke` |
 
 ### 🔒 Multi-Agent Device Isolation & Decoupled Build/Install:
@@ -191,6 +193,9 @@ Instead of remembering disparate flags, choose the preset matching your goal:
 - `--install [APK_PATH]`: Locks an available emulator and installs the debug APK exclusively to it.
 - `--resume`: Resumes from `checkpoint.json` (skips passed flows).
 - `--filter <tag_or_keyword>`: Filters flows by keyword or tag.
+- `--impact-nav <csv>`: Auto-includes canonical cross-ticket regression flows (`.maestro/<OTHER_TICKET>/<NN-domain>/ac-*.yaml`) that invoke matching shared `_nav/` subflows, automatically skipping root-level scratch/experiment folders.
+- `--impact-domains <csv>`: Auto-includes canonical cross-ticket flows matching domain folder names (e.g. `order-list,checkout`), titles, or `@tags`.
+- `--impact-ids <csv>`: Auto-includes canonical cross-ticket flows referencing modified UI selector `id:` values.
 - `--fail-fast [N]`: Stops execution after N failures (default 1).
 - `--device <id>`: Targets a specific ADB device ID.
 - `--no-reset`: Skips `force-stop` between flows (useful when resuming after dismissing a session overlay).

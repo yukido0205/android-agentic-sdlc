@@ -61,6 +61,7 @@ Look for prior runs in `plans/<EPIC>/PLAN.md` or existing specs. When an artifac
 
 Cross-check PRD, Figma, API docs and running code **against each other**; trust none alone.
 - Write pinned specifications and the compact `Screen Map` (`Screen | Node ID | Owning Slice`) into `PLAN.md §1 Triad Sources & Scope`. If Figma has extensive node specs/tokens, cache raw design dumps in `plans/<EPIC>/FIGMA-CACHE.md` instead of pasting them into `PLAN.md`.
+- **Map Connected Feature Nodes & Shared Entity Sync (`PLAN.md §1`):** Because PRDs typically describe only the new delta, trace 1–2 hops from touched entities/routes into existing screens and populate the compact `System Touchpoints & Entity Sync Map` (`Shared Entity / State | Role (Read/Write) | Connected Existing Screens / _nav | Sync Mechanism (Flow SSOT / Refresh) | Legacy Status (🟢 Invariant / 🟡 Unverified / 🔴 Suspected Bug)`). Never assume legacy code is bug-free spec: route every `🟡` / `🔴` item or missing cross-screen sync path directly into `PLAN.md §2 Open Questions`.
 - For every discrepancy, gap, or ambiguity:
   - Add 1 dense row to the `Open Questions` table in `PLAN.md §2` (`Conflict / Gap` with exact PRD §n / Figma node_id / API citations, `Technical Risk`, `Assumption in Force`, `Owner`, `Impact`).
   - **In chat only** (never saved into `PLAN.md`), output copy-pasteable persona-aware Slack snippets with `👉 [A]` vs `👉 [B]` and deadline disclaimer.

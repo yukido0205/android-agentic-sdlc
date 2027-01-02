@@ -41,6 +41,11 @@ try:
 except ImportError:
     session_transcript = None  # type: ignore[assignment]
 
+try:
+    import workdir
+except ImportError:
+    workdir = None  # type: ignore[assignment]
+
 # Android SDK & Maestro path resolution (respects ANDROID_HOME / ANDROID_SDK_ROOT with macOS/Linux fallbacks)
 SDK_ROOT = (
     os.environ.get("ANDROID_HOME")
@@ -798,23 +803,38 @@ def parse_flow_metadata(yaml_path):
     }
 
 
+EXCLUDED_FLOW_DIRS = {"_nav", "_shared", "issues", "e2e-runs", "debug", "templates"}
+CANONICAL_TICKET_DIR_RE = re.compile(r"^[A-Z][A-Z0-9]+-\d+$")
+CANONICAL_SEMANTIC_DIR_RE = re.compile(
+    r"^(\d{2}[-_][a-z0-9_-]+|(?:slice|step|fix)[-_]?\d+[-_a-z0-9]*|regression)$",
+    re.IGNORECASE,
+)
+CANONICAL_FLOW_FILE_RE = re.compile(r"^(?:ac|r)-\d{2,3}-[a-z0-9-]+\.ya?ml$", re.IGNORECASE)
+YAML_RUNFLOW_INLINE_RE = re.compile(r"^\s*-\s*runFlow\s*:\s*([^\n{#]+)", re.MULTILINE)
+YAML_RUNFLOW_FILE_KEY_RE = re.compile(r"\bfile\s*:\s*[\"']?([^\"',\s}#]+)[\"']?")
+YAML_ID_VALUE_RE = re.compile(r"\bid\s*:\s*[\"']?([A-Za-z0-9_.:/-]+)[\"']?")
+
+
+def _has_excluded_part(parts: Tuple[str, ...]) -> bool:
+    return any(p in EXCLUDED_FLOW_DIRS or p.startswith("_") or (p.startswith(".") and p != ".maestro") for p in parts)
+
+
 def find_flows(target_path, filter_pattern=None):
-    """Recursively finds all YAML flows, excluding helper folders like _nav."""
+    """Recursively finds all YAML flows under target_path, excluding helper/artifact folders."""
     flows = []
     target = Path(target_path)
-    
+
     if target.is_file():
-        if target.suffix in (".yaml", ".yml"):
+        if target.suffix in (".yaml", ".yml") and not target.name.startswith("_"):
             flows.append(str(target.resolve()))
     elif target.is_dir():
-        for p in sorted(target.rglob("*.yaml")):
-            if "_nav" in p.parts or p.name.startswith("_"):
-                continue
-            flows.append(str(p.resolve()))
-        for p in sorted(target.rglob("*.yml")):
-            if "_nav" in p.parts or p.name.startswith("_"):
-                continue
-            flows.append(str(p.resolve()))
+        target_resolved = target.resolve()
+        for ext in ("*.yaml", "*.yml"):
+            for p in sorted(target_resolved.rglob(ext)):
+                rel_parts = p.relative_to(target_resolved).parts
+                if _has_excluded_part(rel_parts) or p.name.startswith("_"):
+                    continue
+                flows.append(str(p.resolve()))
 
     parsed_flows = [parse_flow_metadata(f) for f in flows]
 
@@ -835,6 +855,198 @@ def find_flows(target_path, filter_pattern=None):
 
     parsed_flows.sort(key=sort_key)
     return parsed_flows
+
+
+def _parse_csv_tokens(raw: Optional[str]) -> list[str]:
+    if not raw:
+        return []
+    return [tok.strip() for tok in raw.split(",") if tok.strip()]
+
+
+def _normalize_nav_token(raw: str) -> str:
+    """Normalize a _nav reference (e.g. '../../_nav/_nav-order-list.yaml' -> 'order-list')."""
+    base = os.path.basename(raw.strip().strip("'\""))
+    base = re.sub(r"\.ya?ml$", "", base, flags=re.IGNORECASE)
+    base = base.lstrip("_")
+    base = re.sub(r"^nav[-_]", "", base, flags=re.IGNORECASE)
+    return base.lower()
+
+
+def _extract_nav_refs(yaml_content: str) -> Set[str]:
+    """Extract normalized _nav flow identifiers referenced via runFlow in a YAML file."""
+    refs: Set[str] = set()
+    candidates: list[str] = []
+    for m in YAML_RUNFLOW_INLINE_RE.finditer(yaml_content):
+        val = m.group(1).strip().strip("'\"")
+        if val:
+            candidates.append(val)
+    for m in YAML_RUNFLOW_FILE_KEY_RE.finditer(yaml_content):
+        val = m.group(1).strip().strip("'\"")
+        if val:
+            candidates.append(val)
+
+    for ref in candidates:
+        ref_norm = ref.replace("\\", "/")
+        base = os.path.basename(ref_norm)
+        if "/_nav/" in f"/{ref_norm}" or base.lower().startswith("_nav"):
+            norm = _normalize_nav_token(base)
+            if norm:
+                refs.add(norm)
+            raw_stem = re.sub(r"\.ya?ml$", "", base, flags=re.IGNORECASE).lstrip("_").lower()
+            if raw_stem:
+                refs.add(raw_stem)
+    return refs
+
+
+def _extract_selector_ids(yaml_content: str) -> Set[str]:
+    """Extract UI selector `id:` literals referenced in a Maestro YAML flow."""
+    return {m.group(1).strip().lower() for m in YAML_ID_VALUE_RE.finditer(yaml_content) if m.group(1).strip()}
+
+
+def resolve_maestro_root(target_path: str, explicit_root: Optional[str] = None) -> Optional[Path]:
+    """Locate the root `.maestro` directory (supports standard repo, worktrees, and `--stealth` workdir)."""
+    if explicit_root:
+        cand = Path(explicit_root).expanduser().resolve()
+        return cand if cand.is_dir() else None
+
+    tp = Path(target_path).expanduser()
+    probe = tp.resolve() if tp.exists() else (Path.cwd() / tp).resolve()
+    for anc in (probe, *probe.parents):
+        if anc.name == ".maestro" and anc.is_dir():
+            return anc
+    if probe.is_dir() and (probe / ".maestro").is_dir():
+        return (probe / ".maestro").resolve()
+
+    if workdir is not None:
+        try:
+            wd_maestro = workdir.maestro_dir()
+            if wd_maestro.is_dir():
+                return wd_maestro.resolve()
+        except Exception:
+            pass
+
+    local_maestro = (Path.cwd() / ".maestro").resolve()
+    return local_maestro if local_maestro.is_dir() else None
+
+
+def is_canonical_ticket_flow(flow_path: Path, maestro_root: Path) -> bool:
+    """Return True only for structured `<TICKET>/<SEMANTIC_DIR>/ac-NN-*.yaml` flows.
+
+    Excludes root-level ad-hoc scratch/experiment folders and loose YAML files without
+    hardcoding any project-specific names.
+    """
+    try:
+        rel = flow_path.resolve().relative_to(maestro_root.resolve())
+    except ValueError:
+        return False
+
+    parts = rel.parts
+    if len(parts) < 3:
+        return False
+    if _has_excluded_part(parts):
+        return False
+    if not CANONICAL_TICKET_DIR_RE.match(parts[0]):
+        return False
+    if not all(CANONICAL_SEMANTIC_DIR_RE.match(d) for d in parts[1:-1]):
+        return False
+    return bool(CANONICAL_FLOW_FILE_RE.match(parts[-1]))
+
+
+def find_related_canonical_flows(
+    maestro_root: Optional[Path],
+    excluded_paths: Set[str],
+    excluded_target: Optional[str] = None,
+    impact_nav: Optional[str] = None,
+    impact_domains: Optional[str] = None,
+    impact_ids: Optional[str] = None,
+) -> list[Dict[str, Any]]:
+    """Discover canonical cross-ticket regression flows matching impacted _nav flows, domains/tags, or UI IDs."""
+    nav_tokens = [_normalize_nav_token(t) for t in _parse_csv_tokens(impact_nav) if _normalize_nav_token(t)]
+    domain_tokens = [t.lower() for t in _parse_csv_tokens(impact_domains)]
+    id_tokens = [t.lower() for t in _parse_csv_tokens(impact_ids)]
+
+    if not maestro_root or not maestro_root.is_dir() or not (nav_tokens or domain_tokens or id_tokens):
+        return []
+
+    excluded_resolved = {str(Path(p).resolve()) for p in excluded_paths}
+    target_dir_resolved: Optional[Path] = None
+    if excluded_target:
+        tp = Path(excluded_target)
+        if tp.exists():
+            target_dir_resolved = tp.resolve() if tp.is_dir() else tp.resolve().parent
+
+    related: list[Dict[str, Any]] = []
+    root_resolved = maestro_root.resolve()
+
+    for ticket_dir in sorted(root_resolved.iterdir()):
+        if not ticket_dir.is_dir() or not CANONICAL_TICKET_DIR_RE.match(ticket_dir.name):
+            continue
+        if target_dir_resolved and (
+            ticket_dir == target_dir_resolved or target_dir_resolved in ticket_dir.parents
+        ):
+            continue
+
+        candidates: list[Path] = []
+        for ext in ("*.yaml", "*.yml"):
+            candidates.extend(sorted(ticket_dir.rglob(ext)))
+
+        for p in candidates:
+            p_str = str(p.resolve())
+            if p_str in excluded_resolved:
+                continue
+            if target_dir_resolved and target_dir_resolved in p.resolve().parents:
+                continue
+            if not is_canonical_ticket_flow(p, root_resolved):
+                continue
+
+            meta = parse_flow_metadata(p_str)
+            try:
+                content = p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+
+            reasons: list[str] = []
+
+            if nav_tokens:
+                nav_refs = _extract_nav_refs(content)
+                for tok in nav_tokens:
+                    if any(tok == ref or tok in ref for ref in nav_refs):
+                        reasons.append(f"nav:{tok}")
+                        break
+
+            if domain_tokens:
+                rel_dirs = [d.lower() for d in p.resolve().relative_to(root_resolved).parts[1:-1]]
+                lower_tags = [t.lower() for t in meta.get("tags", [])]
+                haystack = " ".join([*rel_dirs, meta.get("step_title", "").lower(), meta.get("title", "").lower()])
+                for tok in domain_tokens:
+                    if tok.startswith("@"):
+                        if any(tok == t or tok in t for t in lower_tags):
+                            reasons.append(f"tag:{tok}")
+                            break
+                    elif tok in haystack or any(tok in t for t in lower_tags):
+                        reasons.append(f"domain:{tok}")
+                        break
+
+            if id_tokens:
+                flow_ids = _extract_selector_ids(content)
+                for tok in id_tokens:
+                    if any(tok == fid or fid.endswith(f"/{tok}") for fid in flow_ids):
+                        reasons.append(f"id:{tok}")
+                        break
+
+            if not reasons:
+                continue
+
+            excluded_resolved.add(p_str)
+            ticket_key = ticket_dir.name
+            base_step = meta.get("step_title") or "Regression"
+            meta["step_title"] = f"[Related {ticket_key}] {base_step}"
+            meta["is_related"] = True
+            meta["source_ticket"] = ticket_key
+            meta["match_reasons"] = reasons
+            related.append(meta)
+
+    return related
 
 
 def flow_uses_launch_app(yaml_path: str) -> bool:
@@ -1990,11 +2202,24 @@ def main():
     parser.add_argument("--resume", action="store_true", help="Resume from previous checkpoint")
     parser.add_argument("--fail-fast", nargs="?", const=1, type=int, help="Stop after N failures (default 1)")
     parser.add_argument("--filter", help="Filter flows by keyword or tag (e.g. @smoke)")
+    parser.add_argument(
+        "--impact-nav",
+        help="Comma-separated shared _nav flow names to include related cross-ticket regression flows",
+    )
+    parser.add_argument(
+        "--impact-domains",
+        help="Comma-separated domain folder keywords or @tags to include related cross-ticket flows",
+    )
+    parser.add_argument(
+        "--impact-ids",
+        help="Comma-separated UI resource IDs/selectors to include related cross-ticket flows",
+    )
     parser.add_argument("--device", help="ADB device ID")
     parser.add_argument("--no-reset", action="store_true", help="Skip app force-stop between tests")
     parser.add_argument("--headless", "--no-terminal", dest="headless", action="store_true", help="Run in current shell without external Terminal (when requested by user)")
 
     # Advanced / backward-compatible flags (hidden from default --help to keep CLI lean)
+    parser.add_argument("--maestro-root", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--repro", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--app-pkg", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--splash-activity", default=None, help=argparse.SUPPRESS)
@@ -2086,6 +2311,15 @@ def main():
     install_label = f"YES ({install_target})" if install_target else "NO (PRE-INSTALLED)"
     run_time_str = dt.datetime.now().strftime("%H:%M:%S")
 
+    impact_parts = []
+    if args.impact_nav:
+        impact_parts.append(f"nav={args.impact_nav}")
+    if args.impact_domains:
+        impact_parts.append(f"domains={args.impact_domains}")
+    if args.impact_ids:
+        impact_parts.append(f"ids={args.impact_ids}")
+    impact_label = "; ".join(impact_parts) if impact_parts else "NONE (TARGET ONLY)"
+
     print("=" * 70)
     print(f"⚙️  SUITE CONFIGURATION [{run_time_str}]:")
     print(f"   • Target:    {args.target}")
@@ -2093,18 +2327,20 @@ def main():
     print(f"   • Terminal:  {term_label}")
     print(f"   • Fail-Fast: {ff_label}")
     print(f"   • Filter:    {filter_label}")
+    print(f"   • Related:   {impact_label}")
     print(f"   • Install:   {install_label}")
     print("=" * 70)
 
     # Smart target resolution (e.g. plans/<TICKET>/REGRESSION.md -> .maestro/<TICKET>/regression)
     target_str = args.target
     p_target = Path(target_str)
+    maestro_base = resolve_maestro_root(target_str, args.maestro_root) or Path(".maestro")
     if p_target.suffix == ".md" or "plans" in p_target.parts or re.match(r"^[A-Z]+-\d+$", target_str, re.IGNORECASE):
         m_epic = re.search(r"([A-Z]+-\d+)", target_str, re.IGNORECASE)
         if m_epic:
             epic_code = m_epic.group(1).upper()
-            cand_reg = Path(f".maestro/{epic_code}/regression")
-            cand_epic = Path(f".maestro/{epic_code}")
+            cand_reg = maestro_base / epic_code / "regression"
+            cand_epic = maestro_base / epic_code
             if "regression" in target_str.lower() and cand_reg.exists():
                 target_str = str(cand_reg)
                 print(f"💡 Resolved plan target to regression suite: {target_str}")
@@ -2112,8 +2348,26 @@ def main():
                 target_str = str(cand_epic)
                 print(f"💡 Resolved plan target to epic folder: {target_str}")
 
-    # Discover flows before starting token tracking or opening external Terminal
-    flows = find_flows(target_str, args.filter)
+    # Discover primary flows + optional cross-ticket related regression flows
+    primary_flows = find_flows(target_str, args.filter)
+    related_flows: list[Dict[str, Any]] = []
+    if args.impact_nav or args.impact_domains or args.impact_ids:
+        resolved_root = resolve_maestro_root(target_str, args.maestro_root)
+        related_flows = find_related_canonical_flows(
+            maestro_root=resolved_root,
+            excluded_paths={f["path"] for f in primary_flows},
+            excluded_target=target_str,
+            impact_nav=args.impact_nav,
+            impact_domains=args.impact_domains,
+            impact_ids=args.impact_ids,
+        )
+        if related_flows:
+            print(
+                f"🔗 Cross-ticket regression: +{len(related_flows)} canonical flow(s) matched "
+                f"({len(primary_flows)} primary + {len(related_flows)} related)"
+            )
+
+    flows = primary_flows + related_flows
     if not flows:
         sys.exit(f"No valid YAML flows found in '{args.target}' (resolved='{target_str}', filter='{args.filter or ''}')")
 
@@ -2125,11 +2379,15 @@ def main():
             print(f"📦 Auto-detected app package from flows: {args.app_pkg}")
 
     if args.dry_run:
-        print(f"Discovered {len(flows)} flows in {args.target}:")
+        print(
+            f"Discovered {len(flows)} flows ({len(primary_flows)} primary, {len(related_flows)} related) "
+            f"for {args.target}:"
+        )
         for i, f in enumerate(flows, start=1):
             tag_str = f" [{' '.join(f['tags'])}]" if f["tags"] else ""
             step_str = f" [{f['step_title']}]" if f.get("step_title") else ""
-            print(f"  {i:03d}.{step_str} {f['ac']}: {f['title']}{tag_str} ({f['path']})")
+            reason_str = f" (matched {', '.join(f['match_reasons'])})" if f.get("match_reasons") else ""
+            print(f"  {i:03d}.{step_str} {f['ac']}: {f['title']}{tag_str}{reason_str} ({f['path']})")
         sys.exit(0)
 
     # Detect device & run preflight before starting token tracking or spawning external Terminal
@@ -2252,7 +2510,16 @@ def main():
         out_dir = Path(args.output_dir)
     else:
         target_p = Path(target_str)
-        base_dir = target_p if target_p.is_dir() else target_p.parent
+        if target_p.is_dir():
+            base_dir = target_p
+        elif target_p.exists():
+            base_dir = target_p.parent
+        elif re.match(r"^[A-Z]+-\d+$", target_str, re.IGNORECASE):
+            base_dir = maestro_base / target_str.upper()
+        elif not target_p.suffix:
+            base_dir = target_p
+        else:
+            base_dir = target_p.parent
         out_dir = base_dir / "e2e-runs"
     
     out_dir.mkdir(parents=True, exist_ok=True)

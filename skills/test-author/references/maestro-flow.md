@@ -120,6 +120,48 @@ name: "AC-n <the line as a sentence>"
    - **Format / static resource assertions:** Use regex (`".*@.*\\..*"`) or `strings.xml` labels rather than real emails, phones, names, or account balances copied from `inspect_screen`.
    - **Explicit credentials (only when prompt requires login):** Pass via Maestro env vars (`${TEST_EMAIL}`, `${TEST_PASSWORD}`) — never commit plaintext credentials in YAML.
 
+4. **Vacuous-Pass Gate — Portable Causal Outcome Patterns (Never Presence-Only):**
+   - Ask before freezing: *"If the app ignored the user's input/action and rendered old/unfiltered data on this screen, would my flow fail?"* Asserting `id: "results_list"` alone is invalid.
+   - **Condition → Value Predicate (`copyTextFrom` + `evalScript` + `assertTrue`):**
+   ```yaml
+   # Verify rendered items actually satisfy the applied numeric/text constraint (portable, no hardcoded fixtures)
+   - copyTextFrom:
+       id: "item_price_text"
+       index: 0
+   - evalScript: ${output.p0 = parseInt(maestro.copiedText.replace(/[^0-9]/g, ''), 10)}
+   - assertTrue: ${!isNaN(output.p0) && output.p0 < 30000}
+   ```
+   - **Action → Before/After Delta:**
+   ```yaml
+   - copyTextFrom:
+       id: "cart_total_text"
+   - evalScript: ${output.before = parseInt(maestro.copiedText.replace(/[^0-9]/g, ''), 10)}
+   - tapOn:
+       id: "btn_increment_qty"
+       index: 0
+   - copyTextFrom:
+       id: "cart_total_text"
+   - evalScript: ${output.after = parseInt(maestro.copiedText.replace(/[^0-9]/g, ''), 10)}
+   - assertTrue: ${output.after > output.before}
+   ```
+   - **Live Backstack Sync (Writer ↔ Reader without restarting app):**
+   ```yaml
+   # Reader screen sits alive in backstack while sibling/detail screen mutates shared entity
+   - copyTextFrom:
+       id: "summary_status_text"
+   - evalScript: ${output.initial = maestro.copiedText}
+   - tapOn:
+       id: "btn_open_edit_screen"
+   - tapOn:
+       id: "option_updated_status"
+   - tapOn:
+       id: "btn_save"
+   - pressKey: back
+   - copyTextFrom:
+       id: "summary_status_text"
+   - assertTrue: ${maestro.copiedText != output.initial}
+   ```
+
 Rules:
 - **Select by id.** XML views: the bare `android:id` name (e.g. `btn_submit` — avoids hardcoded flavor package prefixes). Compose: the `Modifier.testTag` string, verbatim (requires `testTagsAsResourceId = true`). On a Compose row the id sits on the tappable node and the label on its child: tap by id, assert the label by text.
 - **Every flow cites `PRD §n`** in its header. When the PRD moves, grep `.maestro/` for that `§`.

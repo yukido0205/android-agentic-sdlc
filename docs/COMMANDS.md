@@ -87,18 +87,18 @@ Complete syntax, arguments, flags, inputs, outputs, and manual setup paths for a
 
 ---
 
-### 1.6. `guard-blast` — Blast Radius & Regression Matrix
-- **When to Use:** Post-diagnosis in bug fixing, or when PRD/Figma requirements change mid-sprint.
+### 1.6. `guard-blast` — Blast Radius, Entity Sync & Regression Matrix
+- **When to Use:** Post-diagnosis in bug fixing, Phase 1 grounding in feature tasks, or when PRD/Figma requirements change mid-sprint.
 - **Trigger / Commands:**
   ```bash
   # Mode 1: Mid-flight PRD/design delta
   /guard-blast spec docs/prds/v1.md docs/prds/v2.md
 
-  # Mode 2: Bug fix blast radius & allowlist definition
+  # Mode 2: Feature / bug blast radius, Entity Read/Write Sync & executable regression targets
   /guard-blast plans/APP-8092/flow-bug.md
   ```
-- **Inputs:** Diagnosis from `test-hunter` or diff between PRD documents.
-- **Outputs:** Strict Allowlist of editable files and a prioritized 3-Tier Regression Test Matrix (`plans/<TICKET>/regression-plan.md`).
+- **Inputs:** Diagnosis from `test-hunter`, feature brief, or diff between PRD documents.
+- **Outputs:** Strict Allowlist of editable files, 5-edge neighbor touchpoints with `Writers ↔ Readers` live sync checks and legacy epistemic tags (`🟢/🟡/🔴`), plus executable Wide Gradle unit test and Cross-Ticket Maestro (`--impact-nav` / `--impact-domains` / `--impact-ids`) targets (`plans/<TICKET>/regression-plan.md`).
 
 ---
 
@@ -151,8 +151,13 @@ Complete syntax, arguments, flags, inputs, outputs, and manual setup paths for a
   # Mode 'step': Runs a vertical slice step in an external streaming terminal
   python3 skills/test-runner/scripts/suite-runner.py .maestro/02-checkout/ -m step
 
-  # Mode 'regression': Full suite with state reset, live ANSI updates, and resume capability
-  python3 skills/test-runner/scripts/suite-runner.py plans/APP-8092/flow-bug.md -m regression
+  # Mode 'regression': Ticket suite + cross-ticket canonical flows sharing _nav/ or domains
+  python3 skills/test-runner/scripts/suite-runner.py plans/APP-8092/flow-bug.md -m regression \
+    --impact-nav open-order-list,open-checkout --impact-domains order-list,checkout
+
+  # Dry-run preview of primary + matched cross-ticket canonical flows (<0.2s, skips ad-hoc scratch folders)
+  python3 skills/test-runner/scripts/suite-runner.py .maestro/APP-8092/ \
+    --impact-nav open-order-list --impact-ids item_price_text --dry-run
 
   # Mode 'smoke': Fast smoke-tagged check for pull requests
   python3 skills/test-runner/scripts/suite-runner.py .maestro/ -m smoke

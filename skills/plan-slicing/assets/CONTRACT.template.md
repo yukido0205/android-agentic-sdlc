@@ -26,9 +26,12 @@ data class <Model>(
 
 ## §2 Shared Interfaces (signatures only — no implementation)
 
+> **Cross-Screen & Cross-Slice Staleness Rule:** If an entity can be mutated by another slice or an existing screen while a reader sits alive in the backstack, expose a reactive `Flow<T>` Single Source of Truth (`fun observe<Entity>(): Flow<T>`) — never a bare one-shot `suspend fun get<Entity>()` without an explicit invalidation contract.
+
 ```kotlin
 interface <Repository/UseCase> {
-    // fun ...(): ReturnType
+    // fun observe...(): Flow<ReturnType>
+    // suspend fun ...(): ReturnType
 }
 ```
 

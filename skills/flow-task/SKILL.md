@@ -40,16 +40,16 @@ Phase: 1|2|3|4|5   Gate passed: 0|1|2|3   Track: fast|sliced   Step: 1/1 (or 1/2
    - Read-only scan of the target area in the repository.
    - Extract the **Implicit Contract**: exact class names, methods, ViewModels, `UiState`, `Intent`, UseCases, Repositories, and Navigation routes already in the codebase.
    - **Iron Rule:** Never invent duplicate abstractions or new wrapper interfaces when existing signatures suffice.
-3. **Blast Radius & Scope Lock (via `guard-blast`):**
+3. **Blast Radius, Entity Sync & Scope Lock (via `guard-blast` Mode 2):**
    - **🟢 Direct Impact (Strict Allowlist):** 2–5 files directly created or modified. Any file outside this list fails the scope check.
-   - **🟡 Downstream Impact (Consumers):** Adjacent screens/observers that consume modified state/classes.
+   - **🟡 Downstream Impact & Entity Sync (`Writers ↔ Readers`):** Trace 1–2 hops along the 5 coupling edges (Shared State/DB, NavGraph/Backstack, Shared Repo/UseCase, Lifecycle/Session, `.maestro/_nav/`). For any shared entity, require reactive `Flow<T>` SSOT (or explicit refresh on return) instead of one-shot `init {}` fetches; tag neighbor legacy behaviors as `🟢 Confirmed Invariant` / `🟡 Unverified Legacy` / `🔴 Suspected Legacy Bug` (route `🟡`/`🔴` to `Open Questions`); and record concrete `--impact-nav` / `--impact-domains` targets (previewed with `suite-runner.py --dry-run`).
    - **🔴 Explicit Non-Impact:** Unrelated modules strictly forbidden from refactoring.
 4. **Acceptance & Anomaly Triangle:**
    - Happy path is a 1-line formula: `[Current State] + [Event] -> [Target State]`.
    - Acceptance criteria (`AC-01`..`AC-n`) focus 100% on the **Anomaly Triangle**:
      - *Missing/Null Backend Data:* Map to safe state (`UNKNOWN`/empty), never optimistic.
      - *Errors & Resiliency:* Timeouts, 4xx/5xx, offline fallback, retry.
-     - *Lifecycle & Stored Invariants:* Process death (`adb shell am kill`), configuration change / rotate, back/reopen.
+     - *Lifecycle & Cross-Screen Live Sync:* Process death (`adb shell am kill`), configuration change / rotate, back/reopen, **and** live backstack sync (`Reader V1 → Sibling Writer V2 → Back → Assert V2`) whenever shared state has external writers/readers.
 5. **Statechart Modeling (via `design-state`):**
    - Apply `design-state` Skip Rule. If trivial CRUD/UI, record `Statechart: SKIPPED (<reason>)`.
    - If non-trivial (≥ 4 states, async concurrency/double-submit, or process-death invariant), invoke `design-state` Mode 1 to write the Mermaid `stateDiagram-v2` + Transition & Guard Table (`IGNORE`/`DROP`) + Lifecycle Recovery under `## Statechart`, then validate with `python3 skills/design-state/scripts/validate-statechart.py plans/<TICKET>/flow-task.md`.
@@ -78,8 +78,9 @@ Wait for user decision. Record user response under **Decision & Step Ladder**.
    - Code strictly the current step.
    - Apply YAGNI & Simplify: flatten nesting with guard clauses, strip debug logs and speculative params.
 5. **Scope Check:** Run `git diff --name-only` against the Direct Impact Allowlist. Max 300 lines diff (excluding `res/`).
-6. **Layer-by-Layer Unit Tests & Decoupled Compile:**
-   - Add focused unit tests for **each touched architectural layer with non-trivial logic** (Domain/UseCase rules & `UNKNOWN` fallbacks, ViewModel state/concurrency transitions, Data/Repository error mapping — skip pure pass-through DI/wiring). When a Statechart is present, cover every Transition Table row involving `Error`, `Guard=false`, `IGNORE`, or `DROP`.
+6. **Layer-by-Layer Unit Tests, Impacted Module Regression & Decoupled Compile:**
+   - Add focused unit tests for **each touched architectural layer with non-trivial logic** (Domain/UseCase rules & `UNKNOWN` fallbacks, ViewModel state/concurrency/live-sync transitions, Data/Repository error mapping — skip pure pass-through DI/wiring). When a Statechart is present, cover every Transition Table row involving `Error`, `Guard=false`, `IGNORE`, or `DROP`.
+   - **Pre-Gate 2 Wide Unit Suite (Mandatory):** After fast `--tests '*<feature>*'` passes, run the **entire unit test suite of every touched Gradle module** (`./gradlew :<touched-module>:testDebugUnitTest`, plus downstream consumer tests if cross-module) so shared UseCase/Repo/State regressions are caught before device QA.
    - Run project linter (`ktlintCheck`, `spotlessCheck`, or `detekt`).
    - **Decoupled Compile:** Run `./gradlew assembleDebug` (in `.worktrees/<TICKET>/`, use `python3 scripts/gradle-build.py assembleDebug` or `.agents/scripts/gradle-build.py` to serialize builds via OS `flock`). Build failure → fix once; if it fails again, stop. (Exit `75` / `[BUILD_SLOT_BUSY]` means another worktree is building—retry without editing code.)
 
@@ -95,9 +96,9 @@ Repeat until a round keeps no finding (max 3 rounds). After Phase 2 build succee
      - *Strict subagent scope:* writes only `plans/<TICKET>/qc-checklist.md` and `.maestro/**`, and runs Maestro MCP / `validate-flow.py` / `suite-runner.py`. **Never touches production source files** (returns genuine `ASSERTION_FAILED` / `APP_CRASH_OR_ANR` failures to the main agent with `debug/digest_*.md` + `issues/NN-*.md` paths).
      - *Inline fallback:* if already running inside a `flow-queue` worker / nested subagent (e.g., `.worktrees/<TICKET>` where subagent nesting is unavailable), execute the exact same steps inline.
    - **First pass (no frozen flows yet):** `qc-tester` writes `plans/<TICKET>/qc-checklist.md` from specs, proves ACs live via `test-author` (Maestro MCP `inspect_screen` at most once per new screen + batched `run`; never `adb shell uiautomator dump`), registers any random app overlays in `.maestro/_shared/popups.json`, freezes standalone `.maestro/<TICKET>/.../ac-NN-<slug>.yaml` flows, and validates with `validate-flow.py`. (Do not re-run `suite-runner.py` in the same round if ACs just passed via MCP.)
-   - **Re-runs / subsequent rounds / regression:** `qc-tester` executes frozen flows via `test-runner` with `--install`:
+   - **Re-runs / subsequent rounds / cross-ticket regression:** `qc-tester` executes frozen flows plus related canonical flows from prior tickets via `test-runner` with `--install` and the `--impact-*` targets recorded in Phase 1:
      ```bash
-     python3 skills/test-runner/scripts/suite-runner.py .maestro/<TICKET>/ -m step --install
+     python3 skills/test-runner/scripts/suite-runner.py .maestro/<TICKET>/ -m regression --install [--impact-nav <csv>] [--impact-domains <csv>] [--impact-ids <csv>]
      ```
      *(Auto-leases idle emulator via mutex lock, sets `ANDROID_SERIAL`, installs APK exclusively to locked device, streams live ANSI terminal, and block-waits until completion — never poll `progress.log`. On failure, read `debug/digest_<ac>_<ts>.md` in 1 call).*
    - AC-01 through AC-n must pass.

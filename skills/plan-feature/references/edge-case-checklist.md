@@ -44,6 +44,11 @@ nothing makes a risk row get tested.
   the flow; back press mid-form (does unsaved work warn?).
 - The same screen reachable from two entry points with different hosts.
 
+## Cross-screen live staleness (backstack & sibling mutation)
+
+- **External writer while this screen sits in the backstack:** The user opens the new screen (sees $V_1$), navigates to another screen / bottom sheet / tab that updates the same entity to $V_2$, and presses Back without restarting the app — does the live screen update to $V_2$ via a reactive `Flow` Single Source of Truth (or explicit refresh hook), or stay stuck on $V_1$ from a one-shot `init {}` fetch?
+- **Current screen mutates shared data read by backstack screens:** When this screen edits/deletes/toggles an entity and the user presses Back to a parent list, summary card, or badge counter, does the shared repository stream / Room / cache propagate the change immediately?
+
 ## Abandonment & armed state
 
 The highest-value probe in this list. Whenever a flow *configures* something that

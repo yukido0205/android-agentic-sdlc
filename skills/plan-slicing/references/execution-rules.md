@@ -21,9 +21,15 @@ carries its reason; drop the reason and it becomes ritual.
 - **Acceptance about stored data is checked after reopening** — act, leave the
   screen (or restart the app), come back, observe. A screen that closes cleanly
   says nothing about what it wrote.
-- **Shared data gets one line per entry point.** When two screens reach the same
+- **Shared data gets one line per entry point AND a live backstack sync check.** When two screens reach the same
   write with different inputs (the whole list vs only the new items), each
   entry is its own line — that is where one caller's assumption breaks another.
+  Whenever another screen mutates data read by this screen (or vice versa), check
+  `open reader (V1) → mutate on writer (V2) → press Back without restarting → observe V2`
+  so one-shot `init {}` staleness bugs never slip past slice verification.
+- **Assertions must pass the Vacuous-Pass Check.** Never accept a presence-only
+  assertion (`assertVisible: results_list`); prove causal value predicates or
+  before/after deltas.
 - **A screen that holds input or picked state gets three lifecycle lines**, each
   checked on a device: process death (Home → `adb shell am kill <package>` →
   reopen from recents), configuration change (rotate, split screen / pop-up),
@@ -91,6 +97,9 @@ alone must not show success it cannot prove.
   branching; plain field-copy mappers.
 - **Do test** a mapper that encodes a rule — unknown → safe state, enum
   fallbacks, derived states. That mapper is where a slice's behaviour switches on.
+- **Run the touched Gradle module's full unit test suite before Gate / MR**
+  (`./gradlew :<touched-module>:testDebugUnitTest`), not just `--tests '*<Feature>*'`,
+  so shared-contract regressions surface before device QA.
 - Inline mock data over ~15 lines goes into a shared fixture.
 
 ## Step status

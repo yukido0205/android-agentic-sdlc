@@ -19,6 +19,11 @@
 |---|---|---|---|
 | <Screen Name> | `<node_id>` | `slice-01` | <e.g. Node `1:23` is outdated; use `FIGMA-CACHE.md#screen-a`> |
 
+### System Touchpoints & Entity Sync Map (Cross-Screen Staleness & Legacy Guard)
+| Shared Entity / State | Feature Role (Read / Write) | Connected Existing Screens & `_nav/` | Sync Contract (`Flow<T>` SSOT / Refresh) | Legacy Status (`🟢 Invariant` / `🟡 Unverified` / `🔴 Suspected Bug`) |
+|---|---|---|---|---|
+| `<Entity / State>` | `Reads & Writes` | `<ExistingScreen>` (`_nav/<screen>.yaml`) | `observe<Entity>(): Flow<T>` | `🟢 Confirmed Invariant` *(route `🟡`/`🔴` to `§2 Open Questions`)* |
+
 ---
 
 ## 2 · Open Questions & Assumptions (Anomaly Triangle)

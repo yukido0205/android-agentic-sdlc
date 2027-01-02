@@ -240,6 +240,59 @@ class ValidateFlowTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(warnings, [])
 
+    def test_shallow_container_only_assertion_after_interaction_emits_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            flow = self._write_flow(
+                root,
+                "01-catalog/ac-01-filter-by-max-price.yaml",
+                (
+                    "appId: com.example.app\n"
+                    "---\n"
+                    "- launchApp:\n"
+                    "    clearState: false\n"
+                    "    stopApp: true\n"
+                    "- tapOn:\n"
+                    "    id: btn_open_filter\n"
+                    "- inputText: \"30000\"\n"
+                    "- tapOn:\n"
+                    "    id: btn_apply_filter\n"
+                    "- assertVisible:\n"
+                    "    id: results_list\n"
+                ),
+            )
+            errors, warnings = validate_flow.validate_file(flow)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("[vacuous-assertion-warning]" in w for w in warnings))
+
+    def test_causal_value_predicate_assertion_does_not_warn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            flow = self._write_flow(
+                root,
+                "01-catalog/ac-01-filter-by-max-price.yaml",
+                (
+                    "appId: com.example.app\n"
+                    "---\n"
+                    "- launchApp:\n"
+                    "    clearState: false\n"
+                    "    stopApp: true\n"
+                    "- tapOn:\n"
+                    "    id: btn_open_filter\n"
+                    "- inputText: \"30000\"\n"
+                    "- tapOn:\n"
+                    "    id: btn_apply_filter\n"
+                    "- copyTextFrom:\n"
+                    "    id: item_price_text\n"
+                    "    index: 0\n"
+                    "- evalScript: ${output.p0 = parseInt(maestro.copiedText.replace(/[^0-9]/g, ''), 10)}\n"
+                    "- assertTrue: ${!isNaN(output.p0) && output.p0 < 30000}\n"
+                ),
+            )
+            errors, warnings = validate_flow.validate_file(flow)
+            self.assertEqual(errors, [])
+            self.assertEqual(warnings, [])
+
 
 if __name__ == "__main__":
     unittest.main()
